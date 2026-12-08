@@ -839,3 +839,10 @@ a {
   border-radius: 4px;
   margin-bottom: 4px;
 }
+
+/* Review controls stay reachable on touch screens. Clean mode isolates posing. */
+.practice-tools{position:absolute;left:10px;right:10px;bottom:max(48px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;gap:7px;z-index:9;pointer-events:none}
+.practice-tools button{pointer-events:auto;min-height:40px;padding:7px 12px;border:1px solid #9c90b0;color:#fff;background:#241c34ea;border-radius:7px;font:600 .85rem system-ui}
+.practice-tools button[aria-pressed=true]{background:#b1e4ff;color:#142236}
+.practice-clean .unit,.practice-clean .reticle,.practice-clean .status,.practice-clean .banner{visibility:hidden}
+@media(pointer:coarse){.practice-tools{bottom:auto;top:max(48px,env(safe-area-inset-top));}.practice-tools button{min-height:44px;}}

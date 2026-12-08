@@ -77,3 +77,17 @@ export function hitSound(kind) {
   const f = kind === "unite" ? 170 : kind === "heavy" ? 95 : 220;
   tone(ctx.currentTime, f, 0.15, "triangle", 0.23, 40);
 }
+
+// Original synthesized cue; no audio is taken from the anime.
+export function rasenganSound(phase) {
+  if(!enabled||!ctx||ctx.state!=="running")return;
+  const t=ctx.currentTime;
+  if(phase==="charge"){
+    tone(t,230,.30,"triangle",.13,680);
+    tone(t+.035,143,.28,"sawtooth",.047,475);
+  }else if(phase==="rush")tone(t,850,.18,"triangle",.12,390);
+  else {
+    tone(t,160,.24,"triangle",.33,38);
+    tone(t+.012,1050,.13,"sawtooth",.056,160);
+  }
+}

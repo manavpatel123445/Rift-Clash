@@ -42,7 +42,11 @@ function software(canvas) {
   }
   function worldFaces(mesh, m) {
     const { ps, tris, lines } = template(mesh.geometry),
-      world = ps.map((p) => p.clone().applyMatrix4(m)),
+      world = ps.map((p,i) => {
+        const v=p.clone();
+        if(mesh.isSkinnedMesh)mesh.applyBoneTransform(i,v);
+        return v.applyMatrix4(m);
+      }),
       base = mesh.material.color,
       faces = [];
     if (lines)

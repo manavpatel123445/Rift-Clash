@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rift Clash | Naruto model review</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;color:#f5f0fa;background:#15111d}
+main{max-width:1180px;margin:auto;padding:clamp(12px,3vw,32px)} h1{margin:.28em 0 .15em;font-size:clamp(26px,4vw,42px)}
+header p{margin:.45em 0 1.1em;color:#cfc3d7}.eyebrow{color:#ffb266;font-size:.77rem;font-weight:800;letter-spacing:.15em}
+.labels{display:grid;grid-template-columns:1fr 1fr;text-align:center;background:#2a2034;border-radius:10px 10px 0 0;padding:9px 0;font-size:.88rem}
+.labels strong:last-child{color:#ffd19e} canvas{width:100%;height:clamp(235px,43vw,540px);display:block;background:#211b2b;border-radius:0 0 10px 10px}
+section{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px} button,a{border:1px solid #5e506b;background:#2c2337;color:#fff;border-radius:6px;padding:8px 12px;font:inherit;cursor:pointer;text-decoration:none}
+button[aria-pressed=true]{background:#ffe0ac;color:#312135;border-color:#ffe0ac} .prim{background:#a44927;border-color:#e08958} #cue{min-height:1.4em;color:#ffd099;font-weight:650}
+small{color:#c8bcd1}
+</style></head>
+<body><main>
+<header><div class="eyebrow">RIFT CLASH / COMBAT PREVIEW</div><h1>Naruto model polish</h1><p>Same camera and lighting. Compare the first prototype with the revised face, hair, and footwear.</p></header>
+<div class="labels"><strong>First prototype</strong><strong>Revised prototype</strong></div>
+<canvas id="compare" aria-label="Side-by-side 3D comparison of two Naruto prototypes"></canvas>
+<section aria-label="Camera angles"><button data-angle="fight" aria-pressed="true">Fight camera</button><button data-angle="face" aria-pressed="false">Face close-up</button><button data-angle="front" aria-pressed="false">Front</button><button data-angle="side" aria-pressed="false">Side</button><button data-angle="back" aria-pressed="false">Back</button></section>
+<section aria-label="Animation tests"><button class="prim" id="combo">Replay four-hit combo</button><button id="heavy">Test heavy attack</button><button id="clip">Download combo clip</button><a href="./index.html">Play review build</a><a href="./index.html?rasengan-practice">Practice Rasengan · effects toggle</a></section>
+<p id="cue" aria-live="polite">Idle stance</p><small>Review only. Naruto’s attack timing and Madara’s hit reaction were polished; damage and controls are unchanged. Other fighters and chapter scenes are not rebuilt.</small>
+</main><script type="module" src="./review.js"></script></body></html>

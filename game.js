@@ -2,7 +2,10 @@ import * as T from "./vendor/three.module.min.js";
 import { createRenderer } from "./renderer.js";
 import { buildStage, model, piece, ring, disposeScene } from "./stage.js";
 import { roster } from "./roster.js";
-import { musicPhase, hitSound } from "./audio.js";
+import { poseNaruto } from "./naruto.js";
+import { musicPhase, hitSound, rasenganSound } from "./audio.js";
+import { makeClock, HITSTOP, recoilSample, reactionPose, eased } from "./combat-motion.js";
+import { rasenganTiming as RT, setupRasengan, showRasengan, rushStep, intersectsRush } from "./rasengan.js";
 const $ = (s) => document.querySelector(s),
   V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
   UP = V(0, 1, 0);
@@ -56,6 +59,7 @@ function clampArena(p) {
 }
 let renderer;
 export function begin({ picks, pads, onPause, onFinish }) {
+  const practice = picks.length === 1 && picks[0] === 0 && new URLSearchParams(location.search).has("rasengan-practice");
   const canvas = $("#arena"),
     hud = $("#hud"),
     notice = $("#notice"),
@@ -73,7 +77,11 @@ export function begin({ picks, pads, onPause, onFinish }) {
     keys = new Set(),
     previous = [],
     touching = { x: 0, z: 0 };
-  let paused = false,
+  const clock=makeClock();
+  let practiceShot = false,
+    frameHold = 0,
+    effectsOn = true,
+    paused = false,
     ended = false,
     stopped = false,
     t = 0,
@@ -90,6 +98,7 @@ export function begin({ picks, pads, onPause, onFinish }) {
         ? ring(scene, color, rad, 0)
         : piece(scene, shape, color, 0, 0, 0, rad, rad, rad, false);
     m.position.copy(pos);
+    m.visible=effectsOn;
     effects.push({ m, shape, rad, life, age: 0, velocity });
     return m;
   }
@@ -151,6 +160,8 @@ export function begin({ picks, pads, onPause, onFinish }) {
       targetDir: V(0, 0, 1),
       input: [],
       lastTrail: 0,
+      rasVisual: mesh.naruto ? setupRasengan(mesh) : null,
+      ras: null,
     });
   });
   const cols = picks.length === 1 ? 1 : picks.length <= 4 ? 2 : 3,
@@ -191,6 +202,7 @@ export function begin({ picks, pads, onPause, onFinish }) {
   }
   function makeRound() {
     round++;
+    frameHold=0;
     for (const shot of pending) if (shot.m) scene.remove(shot.m);
     pending.length = 0;
     const alive = people.filter((p) => p.hp > 0);
@@ -206,6 +218,8 @@ export function begin({ picks, pads, onPause, onFinish }) {
       p.foe = null;
       p.input.length = 0;
       p.dashEnd = 0;
+      stopRasengan(p);
+      p.recoil=null;
     });
     const duels = Math.floor(alive.length / 2);
     for (let j = 0; j < duels; j++) {
@@ -244,18 +258,16 @@ export function begin({ picks, pads, onPause, onFinish }) {
     if (dir.lengthSq() < 0.001) dir.copy(p.targetDir);
     dir.normalize();
     const right = V().crossVectors(dir, UP).normalize(),
-      gap = enemy ? p.pos.distanceTo(enemy.pos) : 3;
-    const dist = 5 + Math.min(4, gap * 0.25);
-    const dest = p.pos
-        .clone()
-        .addScaledVector(dir, -dist)
-        .addScaledVector(right, 1.7)
-        .add(V(0, 3.5 + Math.min(2, gap * 0.1), 0)),
-      aim = p.pos
-        .clone()
-        .addScaledVector(dir, Math.min(gap * 0.4, 5))
-        .add(V(0, 1.2, 0));
-    let a = snap ? 1 : 1 - Math.exp(-7 * dt);
+      gap = enemy ? p.pos.distanceTo(enemy.pos) : 3,
+      profile = practiceShot && enemy,
+      special = p.ras ? T.MathUtils.smoothstep(t-p.ras.start,0,.22) : 0,
+      dist = profile ? 1.7 : 5 + Math.min(4, gap * 0.25);
+    const aim = p.pos.clone().addScaledVector(dir, profile ? gap*.47 : Math.min(gap*.4,5)).add(V(0,1.2,0));
+    const dest = (profile ? aim : p.pos).clone()
+      .addScaledVector(dir,-dist)
+      .addScaledVector(right, profile ? -7.2 : 1.7 - special*3.35)
+      .add(V(0,profile ? 1.68 : 3.5 + Math.min(2,gap*.1),0));
+    const a = snap ? 1 : 1 - Math.exp(-(special ? 13 : 7)*dt);
     v.cam.position.lerp(dest, a);
     v.look.lerp(aim, a);
     v.cam.lookAt(v.look);
@@ -295,6 +307,12 @@ export function begin({ picks, pads, onPause, onFinish }) {
   function key(e, down) {
     if (e.target.closest("dialog") || paused || ended) return;
     const code = e.code.replace("Numpad", "Digit");
+    if(code==="Digit1" && picks.length===1 && people[0]?.f.id===0){
+      e.preventDefault();
+      if(down && !e.repeat)queue(0,"skill");
+      return;
+    }
+
     if (code === "Escape" && down) {
       e.preventDefault();
       api.pause();
@@ -419,10 +437,20 @@ export function begin({ picks, pads, onPause, onFinish }) {
         " −" +
         dealt,
     );
-    let dir = q.pos.clone().sub(p.pos).normalize();
-    const knockdown = strike ? strike === 4 : p.hits >= 3;
-    q.pos.addScaledVector(dir, knockdown ? 2.4 : 0.2);
-    clampArena(q.pos);
+    let dir = q.pos.clone().sub(p.pos);
+    dir.y=0;
+    if(dir.lengthSq()<1e-7)dir.copy(p.targetDir);
+    dir.normalize();
+    const rasengan = action==="skill" && p.f.id===0;
+    const knockdown = strike ? strike === 4 : p.hits >= 3 || rasengan;
+    if(rasengan && q.hp>0){
+      q.recoil={at:t,from:q.pos.clone(),to:q.pos.clone().addScaledVector(dir,2.4),facing:dir.clone().negate()};
+      clampArena(q.recoil.to);
+      // Do not freeze unrelated fights in split screen.
+      if(picks.length===1)frameHold=HITSTOP;
+    } else {
+      q.pos.addScaledVector(dir, knockdown ? 2.4 : 0.2);clampArena(q.pos);
+    }
     if (q.hp <= 0) {
       q.g.visible = false;
       hitFx(q.pos, "#ffcbff", 2);
@@ -431,7 +459,7 @@ export function begin({ picks, pads, onPause, onFinish }) {
       q.nextBasic = 0;
       q.input.length = 0;
       q.inv = t + 0.78;
-      q.act = t + 0.48;
+      q.act = t + (rasengan ? .60 : .48);
       p.hits = 0;
       p.comboEnd = 0;
       message(q, "Knockdown");
@@ -462,13 +490,6 @@ export function begin({ picks, pads, onPause, onFinish }) {
           0.5,
           0.24,
         );
-      if (action === "skill" && p.f.id === 0) {
-        const orb = fx("ball", q.pos.clone().setY(1.2), col, 0.97, 0.4);
-        for (let k = 0; k < 3; k++) {
-          let spiral = fx("ring", orb.position.clone(), "#e2fbff", 0.42, 0.32);
-          spiral.rotation.set(k * 0.7, k * 0.5, k * 0.65);
-        }
-      }
       if (action === "skill" && p.f.id === 20) {
         const trail = fx(
           "ball",
@@ -517,6 +538,63 @@ export function begin({ picks, pads, onPause, onFinish }) {
         });
     }
   }
+  function stopRasengan(p) {
+    if(p.rasVisual)showRasengan(p,false);
+    p.ras=null;
+  }
+  function beginRasengan(p,q) {
+    p.ras={start:t,q,launch:null,from:null,to:null,trail:t,nextSpark:t};
+    p.act=t+RT.charge+RT.rush+RT.recovery;
+    p.swung=t;p.swing="rasengan";
+    message(p,"1 · Rasengan — charging");
+    rasenganSound("charge");
+  }
+  function resolveRasengan(p,q) {
+    const contact=q.pos.clone().setY(1.13);
+    if(damage(p,q,power.skill,"skill")){
+      rasenganSound("impact");
+      smash(contact,1.3);
+      fx("ball",contact,"#d9f9ff",.68,.12);
+      for(let i=0;i<3;i++){
+        const m=fx("ring",contact.clone().setY(.1+i*.22),i%2?"#37c6ff":"#bbf7ff",.48+i*.22,.21+i*.045);
+        if(i>0)m.rotation.set(.5+i*.48,.7*i,.35*i);
+      }
+      for(let i=0;i<16;i++){
+        const a=i*2.4;
+        fx("shard",contact,i%3?"#44cafb":"#e5fbff",.102+i%3*.048,.24+i%4*.035,V(Math.cos(a)*5,1.2+i%3,Math.sin(a)*5));
+      }
+    }else {p.swing="rasengan-miss";p.swung=t;message(p,"Rasengan — target evaded");}
+    stopRasengan(p);
+  }
+  function advanceRasengan(p) {
+    const r=p.ras;if(!r)return;
+    if(freeze(p)||r.q!==p.foe||p.inv-t>=.5){stopRasengan(p);return;}
+    const age=t-r.start;
+    showRasengan(p,effectsOn,age);
+    if(age<RT.charge)return;
+    if(r.launch===null){
+      r.launch=t;r.from=p.pos.clone();
+      r.direction=p.targetDir.clone();
+      r.to=r.from.clone().addScaledVector(r.direction,Math.min(RT.range,Math.max(0,r.from.distanceTo(r.q.pos)-.68)));
+      clampArena(r.to);
+      message(p,"Rasengan — rush");
+      rasenganSound("rush");
+    }
+    const u=(t-r.launch)/RT.rush;
+    const old=p.pos.clone();
+    p.pos.copy(rushStep(r.from,r.to,u));
+    if(t>=r.trail){
+      r.trail=t+.035;
+      fx("shard",p.pos.clone().setY(.92),"#59dfff",.24,.18,V(-r.direction.x*3,1,-r.direction.z*3));
+      fx("ring",p.pos.clone().setY(.14),"#aeefff",.23,.16);
+    }
+    // Contact waits for the forward strike pose, not the initial torso movement.
+    if(u>=.64 && intersectsRush(old,p.pos,r.q.pos)){
+      resolveRasengan(p,r.q);
+    }else if(u>=1){
+      stopRasengan(p);p.swing="rasengan-miss";p.swung=t;message(p,"Rasengan — missed");
+    }
+  }
   function action(p, a, motion) {
     const q = p.foe;
     const strike = a === "basic" ? p.nextBasic || 1 : 0;
@@ -533,7 +611,9 @@ export function begin({ picks, pads, onPause, onFinish }) {
     }
     p.cd[a] = t + (a === "skill" ? p.f.recovery : cooldown[a]);
     p.swing = a;
+    p.visualStrike = strike;
     p.swung = t;
+    if(a==="skill" && p.rasVisual){beginRasengan(p,q);return;}
     p.act =
       t +
       {
@@ -617,6 +697,7 @@ export function begin({ picks, pads, onPause, onFinish }) {
           false,
         );
       }
+      s.m.visible=effectsOn;
       s.m.position.copy(point).y = 1.15;
       s.m.rotation.y = Math.atan2(s.dir.x, s.dir.z);
       smash(point, s.r);
@@ -640,10 +721,18 @@ export function begin({ picks, pads, onPause, onFinish }) {
     if (t > delay && t < swapAt && notice.textContent.startsWith("Round"))
       notice.textContent = "";
     for (let p of people) {
-      if (freeze(p)) continue;
+      if (freeze(p)) {stopRasengan(p);continue;}
+      if(p.recoil){
+        const r=recoilSample(t-p.recoil.at);
+        p.pos.copy(p.recoil.from).lerp(p.recoil.to,r.push);
+        p.g.rotation.y=Math.atan2(p.recoil.facing.x,p.recoil.facing.z);
+        reactionPose(p,r);
+        if(r.done)p.recoil=null;
+        continue;
+      }
       let delta = p.foe.pos.clone().sub(p.pos);
       if (delta.lengthSq() > 0.001) p.targetDir.copy(delta.normalize());
-      let motion = p.ai ? (t >= delay ? ai(p) : V()) : poll(p);
+      let motion = p.ai ? (!practice && t >= delay ? ai(p) : V()) : poll(p);
       if (paused) return;
       if (t >= delay && p.inv - t < 0.5) {
         if (p.nextBasic) {
@@ -660,16 +749,24 @@ export function begin({ picks, pads, onPause, onFinish }) {
         } else if (p.act <= t) p.pos.addScaledVector(motion, dt * 6.7);
         clampArena(p.pos);
       }
-      p.g.rotation.y = Math.atan2(p.targetDir.x, p.targetDir.z);
+      advanceRasengan(p);
+      const facing=p.ras?.direction||p.targetDir;
+      p.g.rotation.y = Math.atan2(facing.x,facing.z);
       p.step += dt * (motion.lengthSq() > 0.02 ? 11 : 2);
       let swing = Math.sin(p.step) * (motion.lengthSq() > 0.02 ? 0.47 : 0.035),
         atk = Math.max(0, 1 - (t - (p.swung ?? -9)) / 0.32);
+      if (p.naruto) {
+        poseNaruto(p,{stride:swing,step:p.step,age:t-(p.swung ?? -9),kind:p.swing,strike:p.visualStrike});
+      } else {
       p.legs[0].rotation.x = swing;
       p.legs[1].rotation.x = -swing;
       p.arms[0].rotation.x = -swing - 0.22 - (p.leftArmStrike ? atk * 1.5 : 0);
       p.arms[1].rotation.x = swing - 0.28 - (p.leftArmStrike ? 0 : atk * 1.5);
-      p.body.rotation.y = atk * (p.leftArmStrike ? -0.52 : 0.52);
+      p.body.rotation.set(0,atk*(p.leftArmStrike?-.52:.52),0);
+      p.arms[0].rotation.y=p.arms[1].rotation.y=0;
+      p.arms[0].rotation.z=-.15;p.arms[1].rotation.z=.15;
       p.body.position.y = 0.035 * Math.abs(Math.sin(p.step));
+      }
       p.clouds.rotation.y += dt * 1.4;
       p.clouds.position.y = Math.sin(t * 3) * 0.09;
     }
@@ -772,7 +869,7 @@ export function begin({ picks, pads, onPause, onFinish }) {
         v.ret.style.top = (1 - dest.y) * 50 + "%";
         v.ret.hidden = dest.z > 1 || dest.z < 0;
       }
-      v.banner.textContent = p.msgEnd > t ? p.msg : "";
+      v.banner.textContent = effectsOn && p.msgEnd > t ? p.msg : "";
       let s =
         v.owner.hp <= 0
           ? "Eliminated · watching " + label(p)
@@ -780,7 +877,7 @@ export function begin({ picks, pads, onPause, onFinish }) {
             ? "Bye · next round"
             : q.hp <= 0
               ? "Duel won · waiting"
-              : p.f.move +
+              : (p.f.id===0 ? "1 · " : "") + p.f.move +
                 " · " +
                 ((p.cd.skill || 0) > t
                   ? (p.cd.skill - t).toFixed(1) + "s"
@@ -793,11 +890,15 @@ export function begin({ picks, pads, onPause, onFinish }) {
   }
   function loop(now) {
     if (stopped) return;
-    let dt = Math.min(0.065, (now - last) / 1000);
+    const prev=last, dt=Math.min(.065,Math.max(0,(now-prev)/1000));
     last = now;
     if (!paused && !ended) {
-      simulate(dt);
-      if (!ended) render(dt);
+      clock.tick((now-prev)/1000,step=>{
+        if(paused||ended)return;
+        if(frameHold>0){frameHold=Math.max(0,frameHold-step);return;}
+        simulate(step);
+      });
+      if (!ended) render(frameHold>0?0:dt);
     }
     frame = requestAnimationFrame(loop);
   }
@@ -820,11 +921,14 @@ export function begin({ picks, pads, onPause, onFinish }) {
     resume() {
       paused = false;
       last = performance.now();
+      clock.reset();
       musicPhase("battle");
     },
     stop() {
       stopped = true;
       cancelAnimationFrame(frame);
+      practiceBar?.remove();
+      hud.classList.remove("practice-clean");
       canvas.removeEventListener("mousedown", mouseAttack);
       canvas.removeEventListener("contextmenu", suppressArenaMenu);
       window.removeEventListener("keydown", kd);
@@ -842,6 +946,45 @@ export function begin({ picks, pads, onPause, onFinish }) {
     visibility = () => {
       if (document.hidden) api.pause();
     };
+  let practiceBar;
+  if(practice){
+    practiceBar=document.createElement("div");
+    practiceBar.className="practice-tools";
+    practiceBar.innerHTML='<button type="button">1 · Rasengan (E / 1)</button><button type="button">Reset target</button><button type="button">Save attack clip</button><button type="button" aria-pressed="false">Effects off</button>';
+    const [strikeBtn,resetBtn,clipBtn,fxBtn]=practiceBar.children;
+    fxBtn.onclick=()=>{
+      effectsOn=!effectsOn;
+      fxBtn.setAttribute("aria-pressed",String(!effectsOn));
+      fxBtn.textContent=effectsOn?"Effects off":"Effects on";
+      hud.classList.toggle("practice-clean",!effectsOn);
+      for(const p of people){p.clouds.visible=effectsOn;if(!effectsOn&&p.rasVisual)showRasengan(p,false);}
+      for(const e of effects)e.m.visible=effectsOn;
+      for(const e of pending)if(e.m)e.m.visible=effectsOn;
+    };
+    strikeBtn.onclick=()=>queue(0,"skill");
+    function reset(){
+      if(paused||ended||t<delay)return false;
+      frameHold=0;
+      for(const p of people){
+        stopRasengan(p);p.recoil=null;p.swing="";p.swung=-9;p.pos.set(p.i===0?3.2:-3.2,0,0);p.g.visible=true;p.hp=10000;p.gauge=0;p.msgEnd=0;p.inv=0;p.hits=0;p.comboEnd=0;p.cd={};p.input.length=0;p.nextBasic=0;p.act=0;p.dashEnd=0;
+      }
+      return true;
+    }
+    resetBtn.onclick=reset;
+    if(!window.MediaRecorder||!canvas.captureStream)clipBtn.hidden=true;
+    clipBtn.onclick=()=>{
+      if(!reset())return;
+      clipBtn.disabled=true;practiceShot=true;views.forEach(v=>camera(v,1,true));
+      const stream=canvas.captureStream(30),frames=[],rec=new MediaRecorder(stream);
+      rec.ondataavailable=e=>{if(e.data.size)frames.push(e.data);};
+      rec.onstop=()=>{
+        const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(frames,{type:rec.mimeType}));a.download="Rift-Clash-Rasengan.webm";a.click();
+        const url=a.href;setTimeout(()=>URL.revokeObjectURL(url),10000);stream.getTracks().forEach(x=>x.stop());clipBtn.disabled=false;practiceShot=false;
+      };
+      rec.start();setTimeout(()=>queue(0,"skill"),480);setTimeout(()=>rec.stop(),2450);
+    };
+    $("#battle").append(practiceBar);
+  }
   canvas.addEventListener("mousedown", mouseAttack);
   canvas.addEventListener("contextmenu", suppressArenaMenu);
   window.addEventListener("keydown", kd);
@@ -862,7 +1005,7 @@ export function begin({ picks, pads, onPause, onFinish }) {
       "ult",
       "unite",
     ]
-      .map((a) => '<button data-act="' + a + '">' + a + "</button>")
+      .map((a) => '<button data-act="' + a + '">' + (a==="skill" && picks[0]===0 ? "Rasengan" : a) + "</button>")
       .join("");
     $("#touchKeys").onpointerdown = (e) => {
       if (e.target.dataset.act) {

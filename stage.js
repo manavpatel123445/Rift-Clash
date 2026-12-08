@@ -1,4 +1,6 @@
 import * as T from "./vendor/three.module.min.js";
+import { buildNaruto } from "./naruto.js";
+import { buildNaruto as firstNaruto } from "./naruto-first.js";
 
 const cache = new Map(),
   materials = new Map();
@@ -604,7 +606,7 @@ function luffyRig(body) {
     );
   return { arms, legs };
 }
-export function model(scene, f) {
+export function model(scene, f, { legacyNaruto = false, firstPrototype = false } = {}) {
   let g = group(scene),
     body = group(g, 0, 0, 0);
   let skin = ["#e6b394", "#edc2a0", "#e7b58e", "#e4b59d"][f.series],
@@ -616,8 +618,10 @@ export function model(scene, f) {
           : ["#292633", "#42303b", "#252733", "#302635", "#80586a"][f.id % 5];
   let shadow = piece(g, "disc", "#514d66", 0, 0.035, 0, 1.2, 0.025, 0.8);
   let legs = [],
-    arms = [];
-  if (f.id === 20) {
+    arms = [], naruto;
+  if (f.id === 0 && !legacyNaruto) {
+    ({ legs, arms, naruto } = (firstPrototype ? firstNaruto : buildNaruto)(body, mat, piece, group));
+  } else if (f.id === 20) {
     ({ legs, arms } = luffyRig(body));
   } else {
     for (let s of [-1, 1]) {
@@ -816,7 +820,7 @@ export function model(scene, f) {
     }),
   );
   g.add(clouds);
-  return { g, body, arms, legs, clouds, shadow };
+  return { g, body, arms, legs, clouds, shadow, naruto };
 }
 export function disposeScene(scene) {
   const geo = new Set(),
