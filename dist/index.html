@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#100f17" />
+    <title>Rift Clash · Battle Lobby</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="headwrap">
+        <button class="brand" id="home" aria-label="Rift Clash home">
+          <i class="brandmark"></i>RIFT<span>CLASH</span>
+        </button>
+        <nav>
+          <button class="active" id="lobbyNav">Battle lobby</button
+          ><button id="rosterNav">Fighter roster</button
+          ><button id="controlsNav">Controls</button>
+        </nav>
+        <button id="music" class="sound" aria-pressed="false">
+          <i class="levels"><b></b><b></b><b></b><b></b></i
+          ><span>Sound off</span>
+        </button>
+      </div>
+    </header>
+    <main id="homePage">
+      <article class="hero">
+        <div class="heroImage"></div>
+        <div class="heroCopy">
+          <div class="eyebrow"><i></i>CROSSOVER ARENA</div>
+          <h1>RIFT <em>CLASH</em></h1>
+          <p>
+            Four worlds collide. Lock onto your rival and fight<br
+              class="wide"
+            />
+            to be the last one standing.
+          </p>
+          <div class="actions">
+            <button id="play" class="primary">
+              <span class="playIcon">▶</span> Enter arena</button
+            ><button id="setup" class="secondary">
+              <span aria-hidden="true">☷</span> Match setup
+            </button>
+          </div>
+        </div>
+        <div class="stageLabel"><span></span>SKYFALL SHRINE</div>
+      </article>
+      <div class="infobar">
+        <div>
+          <i>◈</i><small>MODE</small><b id="modeText">Solo vs. villain</b>
+        </div>
+        <div><i>♙</i><small>PLAYERS</small><b id="playerText">1 local</b></div>
+        <div>
+          <i>⚡</i><small>FIGHTER</small><b id="chosenText">Naruto Uzumaki</b>
+        </div>
+      </div>
+      <section id="featured">
+        <div class="sectionhead">
+          <div class="sectiontitle">
+            <div class="eyebrow plain">CHARACTER SELECT</div>
+            <h2>Featured fighters</h2>
+          </div>
+          <button class="textbtn" id="all">View all 80 <span>↗</span></button>
+        </div>
+        <div id="cards" class="cards"></div>
+      </section>
+      <section id="allFighters" hidden>
+        <div class="sectionhead">
+          <div>
+            <div class="eyebrow plain">CHARACTER SELECT</div>
+            <h2>Fighter roster</h2>
+          </div>
+          <button id="back" class="textbtn">Back to lobby ↗</button>
+        </div>
+        <div class="filters">
+          <label>Franchise<select id="filter"></select></label
+          ><label
+            >Side<select id="side">
+              <option>All fighters</option>
+              <option>Heroes</option>
+              <option>Villains</option>
+            </select></label
+          ><label
+            >Search<input id="query" placeholder="Name or signature move"
+          /></label>
+        </div>
+        <div id="grid"></div>
+      </section>
+    </main>
+    <dialog id="dialog">
+      <button class="close" aria-label="Close">×</button>
+      <div id="dialogBody"></div>
+    </dialog>
+    <div id="battle" hidden>
+      <canvas id="arena"></canvas>
+      <div id="hud"></div>
+      <div id="notice" role="status"></div>
+      <button id="pause" aria-label="Pause match">Ⅱ</button>
+      <div id="touch" hidden>
+        <div id="stick">✥</div>
+        <div id="touchKeys"></div>
+      </div>
+    </div>
+    <script type="module" src="lobby.js"></script>
+  </body>
+</html>

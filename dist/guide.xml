@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<game title="Rift Clash">
+  <arena>Skyfall Shrine is a circular stone platform surrounded by red gates, lanterns, cherry trees and distant mountains. Three.js renders stepped toon shadows and opposing warm and cool lights. Attacks shatter crates and stone lanterns into debris. Dashes leave colored trails, impact rings show the reach of a strike, and orbiting sparks mark each fighter’s aura.</arena>
+  <fighter_design>Luffy’s articulated arena model follows the supplied turnaround. His straw hat hangs against his back, above a knotted yellow sash. His open red jacket reveals an X-shaped chest scar. Cuffed blue shorts, bare calves, and strapped sandals complete the silhouette.</fighter_design>
+  <camera>Each human has a third-person camera and a target marker. The camera eases behind the fighter, pulls back as the gap opens, and follows a surviving duel after elimination.</camera>
+  <modes>Choose one to six local players in Match setup. One and two players use the keyboard. Players three through six each use a standard gamepad. A touch stick and action buttons are available for solo play on touch devices.</modes>
+  <odd_player_rule>With one, three, or five humans, one AI villain enters the opening round and locks onto the last human slot. All other humans pair off. With two, four, or six humans, every opening duel is human versus human. Each fighter can damage only their paired opponent. Survivors keep their health and Unite charge. An unpaired survivor receives a bye in a later round. The last fighter standing, including a surviving villain, wins.</odd_player_rule>
+  <health>Each fighter starts at 10,000 HP. Green covers HP 6,667 to 10,000, orange covers 3,334 to 6,666, and red covers 1 to 3,333. At zero HP the fighter is eliminated.</health>
+  <controls>
+    <player_one>WASD moves relative to the camera. In the arena, left-click once for four basic attacks or right-click for a heavy attack. J is light, K heavy, E signature, Q pulse, R ultimate, Space dash, and F Unite. Escape pauses.</player_one>
+    <player_two>Arrow keys move. Use 1 for light, 2 for heavy, 4 for signature, 5 for pulse, 6 for ultimate, 0 for dash, and 3 for Unite. Number row and numpad are supported.</player_two>
+    <gamepad>Left stick moves. A and B attack, X casts the signature, Y releases a pulse, RT fires the ultimate, LB dashes, and RB activates Unite.</gamepad>
+  </controls>
+  <damage>Light deals 300 base damage, heavy 600, signature 900, pulse 700, and ultimate 1,500. A burst signature divides its base damage among three shots. Each successive hit inside 0.98 seconds scales to 100%, 85%, then 70%. The four-hit mouse combo uses 100%, 85%, 70%, and 70% damage; its fourth strike knocks down on contact. For other combos, the third hit knocks the target back and grants 0.78 seconds of protection.</damage>
+  <unite>Dealing 90 damage or receiving 160 damage earns one percentage point. At 100%, Unite spends the gauge, heals up to 1,500 HP, and pulses for 1,200 base damage within five arena units. Healing works even when the rival is out of reach. Unite hits do not recharge the gauge.</unite>
+  <audio>Choose Sound on to start the Web Audio score. A sparse 88 BPM lobby motif becomes a 126 BPM bass-and-percussion battle theme. When a surviving fighter reaches 3,333 HP, the music switches to a 156 BPM pattern. A 102 BPM resolving phrase plays when the winner is decided.</audio>
+  <examples>
+    <example>Three players open two simultaneous fights. P1 Naruto faces P2 Luffy while P3 Goku faces an AI villain from Dragon Ball Z. The two winners meet in the final.</example>
+    <example>A light, heavy, then ultimate inside the combo window deal 300, 510 and 1,050 damage. A full-health rival finishes at 8,140 HP.</example>
+    <example>At 700 HP with a full gauge, Ichigo can dash away and use Unite to reach 2,200 HP. If he stays close enough, Unite can also hit his opponent.</example>
+  </examples>
+  <roster>
+    <franchise name="Naruto Shippuden">
+      <fighter name="Naruto Uzumaki" side="hero" signature="Rasengan" delivery="rush" reach="7"/>
+      <fighter name="Sasuke Uchiha" side="hero" signature="Chidori" delivery="rush" reach="9"/>
+      <fighter name="Sakura Haruno" side="hero" signature="Cherry Blossom Impact" delivery="nova" reach="6"/>
+      <fighter name="Kakashi Hatake" side="hero" signature="Lightning Blade" delivery="rush" reach="8"/>
+      <fighter name="Gaara" side="hero" signature="Sand Burial" delivery="field" reach="11"/>
+      <fighter name="Rock Lee" side="hero" signature="Leaf Hurricane" delivery="nova" reach="4"/>
+      <fighter name="Hinata Hyuga" side="hero" signature="Twin Lion Fists" delivery="burst" reach="7"/>
+      <fighter name="Shikamaru Nara" side="hero" signature="Shadow Stitching" delivery="field" reach="12"/>
+      <fighter name="Neji Hyuga" side="hero" signature="Eight Trigrams Rotation" delivery="nova" reach="5"/>
+      <fighter name="Might Guy" side="hero" signature="Daytime Tiger" delivery="wave" reach="10"/>
+      <fighter name="Madara Uchiha" side="villain" signature="Shattered Heaven" delivery="field" reach="13"/>
+      <fighter name="Pain" side="villain" signature="Almighty Push" delivery="nova" reach="8"/>
+      <fighter name="Orochimaru" side="villain" signature="Striking Shadow Snakes" delivery="burst" reach="9"/>
+      <fighter name="Obito Uchiha" side="villain" signature="Kamui Rift" delivery="field" reach="10"/>
+      <fighter name="Itachi Uchiha" side="villain" signature="Amaterasu" delivery="field" reach="9"/>
+      <fighter name="Kisame Hoshigaki" side="villain" signature="Water Shark Bomb" delivery="wave" reach="12"/>
+      <fighter name="Deidara" side="villain" signature="Clay Bird Barrage" delivery="burst" reach="13"/>
+      <fighter name="Sasori" side="villain" signature="Iron Sand Shower" delivery="burst" reach="11"/>
+      <fighter name="Hidan" side="villain" signature="Triple Scythe Sweep" delivery="nova" reach="5"/>
+      <fighter name="Kakuzu" side="villain" signature="Searing Migraine" delivery="wave" reach="14"/>
+    </franchise>
+    <franchise name="One Piece">
+      <fighter name="Monkey D. Luffy" side="hero" signature="Gum-Gum Red Hawk" delivery="rush" reach="8"/>
+      <fighter name="Roronoa Zoro" side="hero" signature="Three Thousand Worlds" delivery="nova" reach="6"/>
+      <fighter name="Nami" side="hero" signature="Thunderbolt Tempo" delivery="field" reach="12"/>
+      <fighter name="Sanji" side="hero" signature="Diable Jambe" delivery="rush" reach="9"/>
+      <fighter name="Tony Tony Chopper" side="hero" signature="Heavy Gong" delivery="rush" reach="5"/>
+      <fighter name="Nico Robin" side="hero" signature="Gigantesco Mano" delivery="field" reach="8"/>
+      <fighter name="Franky" side="hero" signature="Radical Beam" delivery="wave" reach="14"/>
+      <fighter name="Brook" side="hero" signature="Soul Parade" delivery="rush" reach="11"/>
+      <fighter name="Usopp" side="hero" signature="Green Star Barrage" delivery="burst" reach="13"/>
+      <fighter name="Jinbe" side="hero" signature="Shark Brick Fist" delivery="wave" reach="8"/>
+      <fighter name="Crocodile" side="villain" signature="Desert Spada" delivery="wave" reach="12"/>
+      <fighter name="Donquixote Doflamingo" side="villain" signature="Overheat String" delivery="wave" reach="15"/>
+      <fighter name="Rob Lucci" side="villain" signature="Six King Gun" delivery="burst" reach="6"/>
+      <fighter name="Enel" side="villain" signature="El Thor" delivery="field" reach="14"/>
+      <fighter name="Gecko Moria" side="villain" signature="Brick Bat Swarm" delivery="burst" reach="10"/>
+      <fighter name="Marshall D. Teach" side="villain" signature="Black Vortex" delivery="field" reach="10"/>
+      <fighter name="Sakazuki" side="villain" signature="Great Eruption" delivery="field" reach="11"/>
+      <fighter name="Kaido" side="villain" signature="Thunder Bagua" delivery="rush" reach="7"/>
+      <fighter name="Charlotte Linlin" side="villain" signature="Ikoku Sovereignty" delivery="wave" reach="13"/>
+      <fighter name="Arlong" side="villain" signature="Shark on Darts" delivery="rush" reach="10"/>
+    </franchise>
+    <franchise name="Dragon Ball Z">
+      <fighter name="Goku" side="hero" signature="Kamehameha" delivery="wave" reach="15"/>
+      <fighter name="Vegeta" side="hero" signature="Final Flash" delivery="wave" reach="14"/>
+      <fighter name="Gohan" side="hero" signature="Masenko" delivery="wave" reach="11"/>
+      <fighter name="Piccolo" side="hero" signature="Special Beam Cannon" delivery="wave" reach="16"/>
+      <fighter name="Future Trunks" side="hero" signature="Burning Attack" delivery="burst" reach="12"/>
+      <fighter name="Krillin" side="hero" signature="Destructo Disc" delivery="wave" reach="13"/>
+      <fighter name="Tien Shinhan" side="hero" signature="Tri-Beam" delivery="field" reach="12"/>
+      <fighter name="Yamcha" side="hero" signature="Wolf Fang Fist" delivery="rush" reach="7"/>
+      <fighter name="Chiaotzu" side="hero" signature="Telekinetic Bind" delivery="field" reach="8"/>
+      <fighter name="Goten" side="hero" signature="Kamekameha" delivery="burst" reach="10"/>
+      <fighter name="Frieza" side="villain" signature="Death Ball" delivery="field" reach="13"/>
+      <fighter name="Cell" side="villain" signature="Perfect Barrier" delivery="nova" reach="7"/>
+      <fighter name="Majin Buu" side="villain" signature="Chocolate Beam" delivery="wave" reach="10"/>
+      <fighter name="Broly" side="villain" signature="Eraser Cannon" delivery="burst" reach="11"/>
+      <fighter name="Raditz" side="villain" signature="Double Sunday" delivery="burst" reach="9"/>
+      <fighter name="Nappa" side="villain" signature="Giant Storm" delivery="nova" reach="6"/>
+      <fighter name="Captain Ginyu" side="villain" signature="Milky Cannon" delivery="burst" reach="13"/>
+      <fighter name="Android 17" side="villain" signature="Android Barrier" delivery="nova" reach="5"/>
+      <fighter name="Android 18" side="villain" signature="Infinity Bullet" delivery="burst" reach="14"/>
+      <fighter name="Dabura" side="villain" signature="Evil Impulse" delivery="wave" reach="12"/>
+    </franchise>
+    <franchise name="Bleach">
+      <fighter name="Ichigo Kurosaki" side="hero" signature="Getsuga Tensho" delivery="wave" reach="13"/>
+      <fighter name="Rukia Kuchiki" side="hero" signature="White Moon" delivery="field" reach="10"/>
+      <fighter name="Byakuya Kuchiki" side="hero" signature="Senbonzakura" delivery="burst" reach="12"/>
+      <fighter name="Renji Abarai" side="hero" signature="Zabimaru Sweep" delivery="wave" reach="9"/>
+      <fighter name="Toshiro Hitsugaya" side="hero" signature="Hyōrinmaru" delivery="wave" reach="12"/>
+      <fighter name="Kenpachi Zaraki" side="hero" signature="Kendo Cleave" delivery="rush" reach="8"/>
+      <fighter name="Yoruichi Shihoin" side="hero" signature="Thunder Shunko" delivery="rush" reach="10"/>
+      <fighter name="Uryu Ishida" side="hero" signature="Licht Regen" delivery="burst" reach="14"/>
+      <fighter name="Orihime Inoue" side="hero" signature="Koten Zanshun" delivery="rush" reach="6"/>
+      <fighter name="Soi Fon" side="hero" signature="Suzumebachi Sting" delivery="rush" reach="7"/>
+      <fighter name="Sosuke Aizen" side="villain" signature="Black Coffin" delivery="field" reach="12"/>
+      <fighter name="Grimmjow Jaegerjaquez" side="villain" signature="Pantera Claw" delivery="rush" reach="9"/>
+      <fighter name="Ulquiorra Cifer" side="villain" signature="Lanza del Relampago" delivery="burst" reach="13"/>
+      <fighter name="Coyote Starrk" side="villain" signature="Cero Metralleta" delivery="burst" reach="15"/>
+      <fighter name="Baraggan Louisenbairn" side="villain" signature="Respira" delivery="nova" reach="8"/>
+      <fighter name="Tier Harribel" side="villain" signature="Cascada" delivery="field" reach="11"/>
+      <fighter name="Nnoitra Gilga" side="villain" signature="Santa Teresa Reap" delivery="nova" reach="6"/>
+      <fighter name="Szayelaporro Granz" side="villain" signature="Fornicaras Bloom" delivery="field" reach="9"/>
+      <fighter name="Gin Ichimaru" side="villain" signature="Shinso Spear" delivery="wave" reach="16"/>
+      <fighter name="Kaname Tosen" side="villain" signature="Enma Korogi" delivery="nova" reach="7"/>
+    </franchise>
+  </roster>
+</game>
