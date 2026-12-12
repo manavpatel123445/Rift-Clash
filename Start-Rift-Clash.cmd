@@ -5,6 +5,5 @@ where py >nul 2>nul || (
  pause
  exit /b 1
 )
-start "" "http://localhost:8000/ultimate-demo/stage11/"
-py -m http.server 8000 --bind 127.0.0.1
+py "%~dp0Start-Rift-Clash.py"
 pause

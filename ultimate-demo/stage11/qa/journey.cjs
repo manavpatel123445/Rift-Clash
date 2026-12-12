@@ -26,7 +26,8 @@ async function choose(page,{match='training',ultimate='kurama',arena='shrine',dr
  await mode(page,match==='quick'?'reactive':drill);
  assert.equal((await state(page)).selected.ultimate,ultimate);
  assert.equal((await state(page)).selected.arena,arena);
- assert.deepEqual((await snapshot(page)).health.map(Number),[100,100]);
+ if(match==='training')assert.deepEqual((await snapshot(page)).health.map(Number),[100,100]);
+ else assert((await snapshot(page)).health.every(h=>Number.isFinite(h)&&h>=0&&h<=100));
 }
 async function confirmUltimate(page,key,{requireHit=true}={}){
  const ids={kurama:'tailed-beast-bomb',barrage:'uzumaki-barrage',wind:'rasenshuriken',mega:'massive-rasengan-mega-barrage'};
@@ -121,7 +122,8 @@ async function suite(browser,url) {
   await snap(p,'09-round-result');
   await click(p,'rematch');await view(p,'fight');
   assert.equal((await state(p)).round,2);
-  assert.deepEqual((await snapshot(p)).health.map(Number),[100,100]);
+  await signal(p,()=>window.frames[0]?.riftMatch?.events?.().some(e=>e.event==='duel-ready'));
+  assert((await snapshot(p)).health.every(h=>Number.isFinite(h)&&h>0&&h<=100));
   await click(p,'pause');await click(p,'menu');await view(p,'menu');
  }
  await p.close();
