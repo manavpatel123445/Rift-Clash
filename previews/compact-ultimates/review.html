@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rift Clash · Advanced motion and hand review</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui;background:#161c26;color:#eef1fa}body{margin:0}main{padding:12px 15px}h1{font-size:20px;margin:0 0 10px}nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center}button,select{padding:8px 10px;background:#243147;color:#fff;border:1px solid #596d89;border-radius:6px}button.lead{background:#674625;border-color:#d69043}label{font-size:13px}p{font-size:13px;margin:8px 0;color:#c5d0e0}iframe{width:100%;height:calc(100vh - 158px);border:0;min-height:390px}</style>
+<main><h1>Rift Clash · Advanced motion and hand review</h1><nav><a style="color:#ffbb75" href="./index.html">Open playable lab</a>
+<button class="lead" data-take="C">C · Lead</button><button data-take="B">B · Backup</button><button data-take="A">A · Alternative</button><button data-take="Baseline">Previous · Archive</button>
+<label>Finish into <select id="exit"><option value="Idle">Combat idle</option><option value="Repeat">Combo C again</option><option value="Chain">Combo B</option><option value="Run">Running</option><option value="Dodge">Dodge</option><option value="Block">Block</option><option value="Attack">Right cross</option><option value="Pad">Fixed pad study</option></select></label>
+<label>Scenario <select id="scenario"><option value="">Combo follow-up</option><option value="blockAttack">Block → jab</option><option value="dodgeAttack">Dodge → jab</option><option value="jumpAerial">Jump → aerial → landing</option><option value="attackRun">Jab → run</option><option value="runAttack">Run → attack</option><option value="gaitSprint">Sprint</option></select></label>
+<select id="angle" aria-label="Camera"><option value="quarter">Three-quarter</option><option value="profile">Side</option><option value="front">Front</option><option value="rear">Rear</option><option value="arms">Arms</option><option value="hands">Hands</option><option value="legs">Legs</option></select>
+<select id="rate" aria-label="Playback rate"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select>
+<select id="tier" aria-label="Asset tier"><option>High</option><option>Ultra</option><option>Distant</option></select><button id="replay">Replay</button>
+</nav><p>Offline viewer. The common pad is visual only. Real controller handoffs are shown in the Finish into modes. The archive cannot be triggered as an attack.</p><p id="status" role="status">Loading the pinned local character…</p></main>
+<iframe id="frame" src="./viewer/index.html" title="Rift Clash offline viewer"></iframe>
+<script type="module">
+const $=id=>document.getElementById(id), frame=$('frame');const data=await fetch('Review-Asset-Provenance.json').then(r=>r.json());
+const view={quarter:{pitch:1,orbit:119,mid:.88,distance:3.95},profile:{pitch:-1,orbit:90,mid:.87,distance:3.95},front:{pitch:0,orbit:12,mid:.88,distance:3.95},rear:{pitch:1,orbit:173,mid:.88,distance:3.95},arms:{pitch:0,orbit:84,mid:1.31,distance:2.25},hands:{pitch:0,orbit:98,mid:1.23,distance:2.30},legs:{pitch:0,orbit:98,mid:.46,distance:2.45}};
+let take='C',serial=0;
+async function play(){
+ const id=++serial, quality=$('tier').value, speed=Number($('rate').value), angle=$('angle').value, mode=$('exit').value, state=view[angle], row=data.variants[take];
+ $('status').textContent='Loading '+take+'…';
+ for(let i=0;i<320&&!frame.contentWindow.stage9?.metric()?.boneCount;i++)await new Promise(r=>setTimeout(r,60));
+ const api=frame.contentWindow.stage9;if(id!==serial)return;
+ if(!api){$('status').textContent='Serve this folder over local HTTP; see the README.';return;}
+ const pad=!$('scenario').value&&(take==='Baseline'||mode==='Pad');
+ const replay=$('scenario').value||(take==='C'?'combo'+(pad?'Idle':mode):'combo'+take+'Idle');
+ const at={...state,z:.38,followRoot:!pad};
+ try{
+  await api.setControllerEnabled(false);
+  await api.pose({clip:row.name,quality,count:1,mode:'full',play:false,fixedRaster:!pad,background:'gray',grid:true,pitch:state.pitch,
+    captureFrame:at,trainingTarget:{enabled:pad,x:.06,y:-.021,z:.97,translucent:angle==='front'}});
+  if(id!==serial)return;
+  if(api.metric().assetSHA256!==data.tiers[quality].finalSHA256)throw Error('Asset checksum mismatch');
+  if(!pad){await api.setControllerReplay(replay,{play:false});await api.pose({speed,play:true,continuous:true});}
+  else{const d=api.metric().clips.find(c=>c.name===row.name).duration;const begin=performance.now();
+    function tick(w){if(id!==serial)return;const x=(w-begin)*speed/1000;api.seek(Math.min(1,x/d));if(x<d)requestAnimationFrame(tick);}
+    requestAnimationFrame(tick);}
+  if(id===serial)$('status').textContent=(pad?'Studying '+take+' at a fixed pad':'Playing '+take+' · ' + ($('scenario').selectedOptions[0]?.value ? $('scenario').selectedOptions[0].text : take==='C'?mode:'Combat idle'))+' · verified '+quality+' GLB';
+ }catch(e){if(id===serial)$('status').textContent=e.message;}
+}
+for(const b of document.querySelectorAll('[data-take]'))b.onclick=()=>{take=b.dataset.take;$('scenario').value='';if(take!=='C'&&$('exit').value!=='Pad')$('exit').value='Idle';play();};
+for(const id of ['exit','scenario','angle','rate','tier'])$(id).onchange=play;$('replay').onclick=play;play();
+</script></html>

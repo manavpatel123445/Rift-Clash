@@ -1,0 +1,222 @@
+{
+  "tiers": {
+    "High": {
+      "sourceSHA256": "b4aea0edf1634d202feaa2a9ca29d5cbcfd7064c810690c0033567f9297aa9e8",
+      "finalSHA256": "1572f832c6ed5a409135a8f249698eb54839a61d0c9c7319f5d5358b163386b9",
+      "bones": 66,
+      "facesPreserved": true,
+      "count": 59,
+      "originalGeometryTextureSkinBytesVerified": true
+    },
+    "Ultra": {
+      "sourceSHA256": "839fcfcb4fa823a898fb37c88d864be6153c40df98db7b587cb615505c46b58d",
+      "finalSHA256": "c3d77feefc4009380e9afe2946c707fef12855664b1b2e4f07537f181e7ec8a8",
+      "bones": 66,
+      "facesPreserved": true,
+      "count": 59,
+      "originalGeometryTextureSkinBytesVerified": true
+    },
+    "Distant": {
+      "sourceSHA256": "621c4f6e714118a65d0bfa634ace095c4ca42af2a5ae100ade74a74f2e2b6885",
+      "finalSHA256": "b676f305cfa05daaae75144231ed7f711f814857cda500f83f4659cf5841d0a2",
+      "bones": 66,
+      "facesPreserved": true,
+      "count": 59,
+      "originalGeometryTextureSkinBytesVerified": true
+    }
+  },
+  "sourceHighSHA256": "22f1066857f5e6f3cc3b5d14442c57daea0f181d59b6a9226657e8b879161212",
+  "samePad": [
+    0.06,
+    -0.021,
+    0.97
+  ],
+  "roles": {
+    "S9D Combo Baseline": "archival comparison only",
+    "S9D Combo A": "alternative",
+    "S9D Combo B": "backup",
+    "S9D Combo C - Licensed Adaptation": "lead"
+  },
+  "variants": {
+    "Baseline": {
+      "name": "S9D Combo Baseline",
+      "duration": 3.0166666666666666,
+      "contacts": [
+        {
+          "seconds": 0.7,
+          "effector": "hand.L",
+          "name": "Jab",
+          "effectorXYZ": [
+            0.163,
+            1.247,
+            0.572
+          ]
+        },
+        {
+          "seconds": 1.0716666666666668,
+          "effector": "hand.R",
+          "name": "Cross",
+          "effectorXYZ": [
+            0.1075,
+            1.2528,
+            0.6113
+          ]
+        },
+        {
+          "seconds": 1.5691666333333334,
+          "effector": "hand.R",
+          "name": "Heavy punch",
+          "effectorXYZ": [
+            0.0033,
+            1.2152,
+            0.6238
+          ]
+        },
+        {
+          "seconds": 2.0670833,
+          "effector": "hand.R",
+          "name": "Uppercut",
+          "effectorXYZ": [
+            -0.0653,
+            1.4581,
+            0.518
+          ]
+        }
+      ],
+      "sourceGLBSHA256": "1572f832c6ed5a409135a8f249698eb54839a61d0c9c7319f5d5358b163386b9"
+    },
+    "A": {
+      "name": "S9D Combo A",
+      "duration": 3.1333333333333333,
+      "contacts": [
+        {
+          "seconds": 0.5339153440897341,
+          "effector": "hand.L",
+          "name": "Jab",
+          "effectorXYZ": [
+            0.12789069545731194,
+            1.2214746780667345,
+            0.7022793950369953
+          ]
+        },
+        {
+          "seconds": 0.892486591988604,
+          "effector": "hand.R",
+          "name": "Cross",
+          "effectorXYZ": [
+            0.09865520211280726,
+            1.2254061157012814,
+            0.7258393507517519
+          ]
+        },
+        {
+          "seconds": 1.4119626954209374,
+          "effector": "hand.R",
+          "name": "Heavy punch",
+          "effectorXYZ": [
+            0.05571806808303123,
+            1.1812577086903027,
+            0.7342101759879462
+          ]
+        },
+        {
+          "seconds": 1.8847441714204334,
+          "effector": "hand.R",
+          "name": "Uppercut",
+          "effectorXYZ": [
+            -0.06864965473721113,
+            1.2273470402450313,
+            0.7899138330900278
+          ]
+        }
+      ],
+      "sourceGLBSHA256": "1572f832c6ed5a409135a8f249698eb54839a61d0c9c7319f5d5358b163386b9"
+    },
+    "B": {
+      "name": "S9D Combo B",
+      "duration": 3.533333333333333,
+      "contacts": [
+        {
+          "seconds": 0.5333333333333333,
+          "effector": "hand.L",
+          "name": "Jab",
+          "effectorXYZ": [
+            0.12721160333762133,
+            1.2218814115712486,
+            0.7027175829134195
+          ]
+        },
+        {
+          "seconds": 0.8666666666666667,
+          "effector": "hand.R",
+          "name": "Cross",
+          "effectorXYZ": [
+            0.07664457149532708,
+            1.2276375871279894,
+            0.7231617775419091
+          ]
+        },
+        {
+          "seconds": 1.35,
+          "effector": "toe.R",
+          "name": "Roundhouse",
+          "effectorXYZ": [
+            0.04259552625640314,
+            0.9398542169142716,
+            0.7603503136787513
+          ]
+        },
+        {
+          "seconds": 2.433333333333333,
+          "effector": "hand.R",
+          "name": "Heavy punch",
+          "effectorXYZ": [
+            0.07892941876001312,
+            1.1572434732068955,
+            0.7413380696663441
+          ]
+        }
+      ],
+      "sourceGLBSHA256": "1572f832c6ed5a409135a8f249698eb54839a61d0c9c7319f5d5358b163386b9"
+    },
+    "C": {
+      "name": "S9D Combo C - Licensed Adaptation",
+      "duration": 2.3333332538604736,
+      "contacts": [
+        {
+          "name": "Rising right straight",
+          "effector": "hand.R",
+          "seconds": 0.25
+        },
+        {
+          "name": "Advancing right kick",
+          "effector": "foot.R",
+          "seconds": 0.625
+        },
+        {
+          "name": "Low right cross",
+          "effector": "hand.R",
+          "seconds": 1.1666666666666667
+        },
+        {
+          "name": "Rising left finish",
+          "effector": "hand.L",
+          "seconds": 1.5833333333333333
+        }
+      ],
+      "sourceGLBSHA256": "1572f832c6ed5a409135a8f249698eb54839a61d0c9c7319f5d5358b163386b9"
+    },
+    "Run": {
+      "name": "S9D Run",
+      "sourceGLBSHA256": "1572f832c6ed5a409135a8f249698eb54839a61d0c9c7319f5d5358b163386b9"
+    },
+    "Sprint": {
+      "name": "S9D Sprint",
+      "sourceGLBSHA256": "1572f832c6ed5a409135a8f249698eb54839a61d0c9c7319f5d5358b163386b9"
+    },
+    "Rasengan": {
+      "name": "S9D Rasengan Charge",
+      "sourceGLBSHA256": "1572f832c6ed5a409135a8f249698eb54839a61d0c9c7319f5d5358b163386b9"
+    }
+  }
+}
