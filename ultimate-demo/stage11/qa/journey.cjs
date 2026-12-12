@@ -37,9 +37,12 @@ async function confirmUltimate(page,key,{requireHit=true}={}){
   return bridge?.events?.().some(x=>x.event==='ultimate-accepted'&&x.element===id)||bridge?.snapshot?.().ultimatePhase?.id===id;
  },ids[key]);
  if(requireHit)await signal(page,id=>window.frames[0]?.riftMatch?.events?.().some(x=>x.event==='element-impact'&&x.outcome==='hit'&&x.element===id)||window.frames[0]?.riftMatch?.snapshot?.().health?.[1]===75,ids[key]);
- const after=await snapshot(page);assert(after.energy<1,'Ultimate energy must fall from the true starting meter.');
+ const after=await snapshot(page);
+ const cost=await page.evaluate(id=>window.frames[0]?.riftMatch?.events?.().find(x=>x.event==='ultimate-accepted'&&x.element===id)?.cost,ids[key]);
+ assert.equal(cost,100,'The live combat event must report one full meter spent.');
+ assert(Number.isFinite(after.energy)&&after.energy>=0&&after.energy<=1,'Energy snapshot outside authoritative range: '+after.energy);
  if(requireHit)assert.equal(after.health[1],75,'Expected exact single 25 HP hit');
- return {key,id:ids[key],health:after.health,energy:after.energy,phase:safe(after.ultimatePhase),drawCalls:after.drawCalls,triangles:after.triangles,runtime:after.gpuRenderer};
+ return {key,id:ids[key],health:after.health,energy:after.energy,acceptedCost:cost,phase:safe(after.ultimatePhase),drawCalls:after.drawCalls,triangles:after.triangles,runtime:after.gpuRenderer};
 }
 async function quality(page,value){
  await click(page,'settings');await page.locator('[data-setting=quality]').selectOption(value);
@@ -87,7 +90,7 @@ async function suite(browser,url) {
   await page.reload();await view(page,'menu');assert.equal((await state(page)).settings.difficulty,'easy');
   slot.errors=log.errors;slot.requests=log.requests.filter(r=>!r.reason?.includes('ERR_ABORTED'));
   assert.deepEqual(slot.errors,[]);assert.deepEqual(slot.requests,[]);
-  await context.close();
+  console.log('PASS viewport',w,h);await context.close();
  }
  results.checks.push('Actual UI: main menu → character → ultimate → arena → reactive battle; movement, pause and resume, settings persistence.');
  const p=await browser.newPage({viewport:{width:1280,height:720}}),log=monitor(p);
@@ -100,7 +103,7 @@ async function suite(browser,url) {
    await signal(p,()=>window.frames[0]?.riftMatch?.events?.().some(x=>x.event==='rasengan-hit'||x.event==='charge-release'||x.event==='charge-impact'||x.action==='charge'&&x.outcome==='hit')||window.frames[0]?.riftMatch?.snapshot?.().health?.[1]<100);
    await click(p,'pause');await click(p,'rematch');await view(p,'fight');
   }
-  results.assets.push(await confirmUltimate(p,key));await snap(p,`07-ultimate-${key}`);
+  results.assets.push(await confirmUltimate(p,key));console.log('PASS confirmed ultimate',key);await snap(p,`07-ultimate-${key}`);
   await click(p,'pause');await click(p,'menu');await view(p,'menu');
  }
  results.checks.push('Actual keypresses confirmed Rasengan and each tested ultimate against an open training opponent.');
