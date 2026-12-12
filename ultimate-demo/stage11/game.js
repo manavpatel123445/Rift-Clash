@@ -14,7 +14,15 @@ function save(k,v){try{localStorage.setItem('rift-stage11-'+k,JSON.stringify(v))
 const settings={...fallback,...read('settings',{})},bindings={...read('keys',{})};
 const selected=read('loadout',{ultimate:'kurama',arena:'shrine'});
 let view='menu',matchMode='quick',drill='open',returnView='menu',yaw=0,wins=[0,0],round=0,until=0,lastFrame=0,budget=90,loadToken=0,settingKey='',result=null,audioContext=null,feedbackUntil=0,lastFeedbackKey='',lastCountdown='',lastDraw='',readySeen=false;
-const battle=()=>frame.contentWindow?.riftMatch;
+let frameGeneration=0;
+function currentFrame(){
+ try{
+  const child=frame.contentWindow;
+  if(child&&new URLSearchParams(child.location.search).get('stage11Boot')===String(frameGeneration))return child;
+ }catch{}
+ return null;
+}
+const battle=()=>currentFrame()?.riftMatch;
 const bindLabel=canonical=>formatKey(Object.keys(bindings).find(k=>bindings[k]===canonical)||canonical);
 const formatKey=key=>key.replace(/^Key|^Digit/,'').replace(/(Left|Right)$/,(s)=>key.startsWith('Shift')?'':s).replace(/^Arrow/,'');
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -65,7 +73,7 @@ function applyPrefs(){
 }
 function loadFrame(){
  readySeen=false;document.body.classList.remove('scene-ready');
- frame.src='../index.html?stage11=1&tier='+encodeURIComponent(settings.quality);
+ frame.src='../index.html?stage11=1&tier='+encodeURIComponent(settings.quality)+'&stage11Boot='+String(++frameGeneration);
 }
 function goMenu(){
  loadToken++;battle()?.clear?.();Promise.resolve(battle()?.pause?.()).catch(()=>{});
@@ -169,7 +177,7 @@ window.addEventListener('blur',()=>{if(document.activeElement!==frame)battle()?.
 document.addEventListener('visibilitychange',()=>{if(document.hidden){battle()?.clear?.();if(view==='fight')pause();}});
 function frameProgress(){
  try{
-  const load=frame.contentWindow.document.getElementById('scene')?.contentWindow?.stage11Render?.progress?.();
+  const load=currentFrame()?.document.getElementById('scene')?.contentWindow?.stage11Render?.progress?.();
   if(!load)return;
   const out=$('assetStatus');if(!out)return;
   const fmt=n=>(n/1048576).toFixed(1);
