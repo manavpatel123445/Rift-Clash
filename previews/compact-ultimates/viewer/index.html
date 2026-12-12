@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<link rel="icon" href="data:,"><title>Naruto Stage 9D Advanced Motion · Character rendering lab</title><link rel="stylesheet" href="style.css"></head>
+<body><header><div><small>RIFT CLASH · PRIVATE EXACT-ASSET COMBO REVIEW</small><h1>Character rendering lab</h1></div><output id="status" aria-live="off">Loading · Three.js r160</output></header>
+<main><section id="stage" aria-label="Live WebGL character"><div id="labels"></div><div id="viewport" title="Drag to rotate the character"></div></section>
+<section class="controller-tools" aria-label="Continuous motion controller">
+<label class="switch"><input id="continuous" type="checkbox"> Continuous controller</label>
+<label class="switch"><input id="footLock" type="checkbox" checked> Planted-foot IK preview</label>
+<label>Controller replay <select id="controllerReplay"><option value="">Live inputs</option></select></label>
+<label>Action <select id="controllerAction"></select></label><button id="triggerAction">Trigger</button>
+<output id="controlStatus">Continuous controls off</output>
+<small>WASD move · Q/E turn · Shift sprint · C walk · F guard · J/K/L combo · U dodge · Space jump · R charge</small>
+</section>
+<section class="controls" aria-label="Diagnostic controls">
+<label>View<select id="mode"><option value="full">Full body</option><option value="head">Face / expression</option><option value="torso">Torso details</option></select></label>
+<label>Graphics<select id="quality"><option>High</option><option>Ultra</option><option>Distant</option></select></label>
+<label>Review sequence <select id="sequence"><option value="">Single clip</option></select></label><label>Animation <select id="clip"><option>Rest</option></select></label><label>Playback speed <select id="speed"><option value="0.25">¼×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><label>Time / phase <input id="seek" type="range" min="0" max="1" step=".001" value="0"></label><label>Timeline / blend <output id="phase">0.00 / 0.00 s</output></label><label>Expression<select id="expression"><option>Neutral</option><option>Confident</option><option>Determined</option><option>Jaw open</option><option>Smile</option><option>Angry</option><option>Shout</option><option>Pain</option></select></label>
+<label>Character yaw <input id="yaw" type="range" min="-180" max="180" step="1" value="0"></label>
+<label>Camera pitch <input id="pitch" type="range" min="-45" max="70" step="1" value="0"></label>
+<label>World key yaw <input id="key" type="range" min="-180" max="180" step="1" value="-40"></label>
+<label>Left gaze <input id="left" type="range" min="-100" max="100" step="1" value="0"></label>
+<label>Right gaze <input id="right" type="range" min="-100" max="100" step="1" value="0"></label>
+<label>Characters <select id="count"><option>1</option><option>2</option><option>4</option><option>6</option></select></label><label>Backdrop <select id="background"><option value="dark">Dark</option><option value="gray">Gray</option></select></label><label class="switch"><input id="autoFace" type="checkbox" checked> Follow animated expressions</label><label class="switch"><input id="skeleton" type="checkbox"> Skeleton</label><label class="switch"><input id="socket" type="checkbox"> Charge socket sphere</label><label class="switch"><input id="grid" type="checkbox"> Treadmill ground grid</label><label class="switch"><input id="wire" type="checkbox"> Wireframe</label><label>Outline detail <select id="outlinePolicy"><option value="auto">Auto / crowd</option><option value="full">Full</option><option value="selective">Selective</option></select></label>
+<label>Movement workload <select id="motionBudget"><option value="balanced">Balanced</option><option value="reference">Independent reference</option></select></label>
+<label class="switch"><input id="outline" type="checkbox" checked> Outlines</label>
+<div class="buttons"><button id="sample">Measure frames</button><button id="play" aria-pressed="false">Play clip</button><button id="blinkL">Blink L</button><button id="blinkR">Blink R</button><button id="sweep">Sweep light</button><button id="turn">Turntable</button><button id="reset">Reset</button></div></section><output id="sampleResult" aria-live="polite">Frame test uses fixed animation phases and GPU-synchronized readback.</output></main>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script><script type="module" src="viewer.js"></script></body></html>
