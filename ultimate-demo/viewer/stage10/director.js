@@ -134,6 +134,7 @@ export class Stage10Director{
   if(s.tier!==prev){this.vfx.setTier(s.tier);this.props.setTier(s.tier);}
   this.vfx.setEnabled?.(s.enabled);this.vfx.setStrength?.(s.strength);this.props.setDebug(s.debug);this.props.setCollisionMode?.(s.destruction);this.props.setGroundSurface?.(s.surface);this.solid.setDebug(s.debug&&s.solid&&!this.fight);this.set.visible=s.scenery!=='shrine';this.animeArena.userData.select(!this.set.visible);this.boundary.visible=s.solid&&!this.fight&&this.set.visible;
   this.audio.setEnabled(s.audio&&s.enabled);
+  if(Number.isFinite(o.combatVolume))this.audio.setVolume(o.combatVolume);
   if(!s.enabled){for(const e of this.elementCasts??[]){if(e.cast.shape?.group)e.cast.shape.group.visible=false;if(e.cast.spirit){e.cast.spirit.root.visible=false;e.cast.spirit.light.visible=false;}}this.vfx.reset();this.clearPresentation();}
   return this.stats();
  }

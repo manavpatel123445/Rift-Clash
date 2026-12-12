@@ -4,6 +4,11 @@ const floor=-.021, body=.24, hz=1/120;
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
 const angle=x=>Math.atan2(Math.sin(x),Math.cos(x));
 const modes=new Set(['reactive','open','guard','parry','evade','counter']);
+const difficultyProfiles=Object.freeze({
+ easy:{windup:.30, opening:1.0,think:.92,reach:.76,guard:[false,false,true,false],attacks:['jab','cross','frontKick','jab'],dash:false},
+ normal:{windup:.16,opening:.72,think:.63,reach:.83,guard:['block',false,'dodge','block',false],attacks:['jab','cross','frontKick','comboA','charge','roundhouse'],dash:true},
+ hard:{windup:.09,opening:.54,think:.39,reach:.91,guard:['block','parry','dodge','block','counter',false],attacks:['jab','comboB','roundhouse','cross','charge','comboC','heavy'],dash:true}
+});
 const isAttack=id=>/^(combo[ABC]|jab|cross|heavy|uppercut|launcher|.+Kick|aerialAttack|roundhouse|charge)$/.test(id??'');
 const profiles=[
  ['torso','spine.002','chest',.48,.214,.260,.149],
@@ -50,7 +55,7 @@ function makeVolumes(actor){
 export class ArenaDuel {
  constructor(director){
   this.director=director;this.controllers=null;this.actors=null;this.targets=null;
-  this.mode='reactive';this.active=false;this.next=0;this.seenThreat=null;this.response=0;this.responseThreat=null;
+  this.mode='reactive';this.active=false;this.next=0;this.seenThreat=null;this.response=0;this.responseThreat=null;this.resetAI();
   this.health=[100,100];this.velocity=[{x:0,z:0},{x:0,z:0}];this.pendingLaunch=[null,null];this.grounded=[true,true];this.actions=[null,null];
   this.closest=Infinity;this.steps=0;this.yawDiff=[0,0];this.bodySpan=2*body;this.debugDraw=[];
   this.marker=new T.Group();this.marker.name='Independent duel hurtbox display';director.scene.add(this.marker);
@@ -64,11 +69,55 @@ export class ArenaDuel {
   for(const c of this.controllers??[])c.duelGuard=false;
   this.controllers=null;this.actors=null;this.targets=null;this.next=0;this.seenThreat=null;this.response=0;this.responseThreat=null;
   this.health=[100,100];this.velocity=[{x:0,z:0},{x:0,z:0}];this.pendingLaunch=[null,null];this.grounded=[true,true];this.actions=[null,null];
-  this.closest=Infinity;this.steps=0;this.marker.visible=false;this.active=false;
+  this.closest=Infinity;this.steps=0;this.marker.visible=false;this.active=false;this.resetAI();
+ }
+ resetAI(){
+  this.difficulty=null;this.finished=false;this.decision=0;this.defenseChoice=null;this.threatStart=null;this.mobilityAt=-Infinity;this.specialAt=-Infinity;
+ }
+ chooseOpponent(p,q,d){
+  const profile=difficultyProfiles[this.difficulty],attack=p.action;
+  const threatening=isAttack(attack?.entry.id)&&attack.exit===null&&d<1.15;
+  const facing=Math.abs(this.yawDiff[1])<.53, free=!q.action&&!q.knockedDown&&!q.airborne;
+  const now=q.clock;
+  const stepIn=profile.reach-.095;
+  let forward=d>stepIn?clamp((d-stepIn)*2.45,.13,1):d<.51?-.4:0;
+  let strafe=0,guard=false,gait=d>2.15&&this.difficulty==='hard'?'sprint':d>1.17?'run':'walk';
+  if(threatening){
+   if(attack!==this.responseThreat){
+    this.responseThreat=attack;this.threatStart=now;
+    this.defenseChoice=profile.guard[this.response++%profile.guard.length];
+   }
+   forward=d>.97?.13:0;
+   if(now-this.threatStart>=profile.windup&&free&&facing){
+    if(this.defenseChoice==='block'||this.defenseChoice===true)guard=true;
+    if(this.seenThreat!==attack&&d<1.06){
+     this.seenThreat=attack;
+     if(this.defenseChoice==='parry'){this.order(q,'parry');this.next=now+.42;}
+     else if(this.defenseChoice==='dodge'){forward=-.33;strafe=this.response%2?.91:-.91;this.order(q,'dodge',{forward,strafe});this.next=now+.44;}
+     else if(this.defenseChoice==='counter'&&attack.t>.24){this.order(q,'jab');this.next=now+.38;}
+    }
+   }
+  }else if(free&&facing&&now>=this.next){
+   if(profile.dash&&d>1.62&&d<3.1&&now-this.mobilityAt>2.25){
+    this.mobilityAt=now;this.next=now+.33;this.order(q,'dash',{forward:1,strafe:0});
+   }else if(d<profile.reach){
+    let action=profile.attacks[this.decision++%profile.attacks.length];
+    // Use the ordinary validated projectile and charge clip, not an
+    // untracked opponent ultimate that would bypass the player's ledger.
+    if(action==='charge'){
+     if(now-this.specialAt<8)action='frontKick';else this.specialAt=now;
+    }
+    this.next=now+profile.think;this.order(q,action);
+   }
+  }
+  // Ease around a stationary rival instead of pushing its collider forever.
+  if(!threatening&&d<1.08&&d>.69&&facing&&free&&now<this.next&&this.difficulty!=='easy')strafe=(Math.floor(now*1.5)%2?-.27:.27);
+  return {forward,strafe,guard,gait};
  }
  before(spec,actors,controllers,dt,worldYaw){
   if(!spec?.duel||actors.length!==2){if(this.active)this.reset();return;}
   this.active=true;this.actors=actors;this.mode=modes.has(spec.duelMode)?spec.duelMode:'reactive';
+  this.difficulty=spec.stage11?(Object.hasOwn(difficultyProfiles,spec.difficulty)?spec.difficulty:'normal'):null;
   const p=controllers[0],q=controllers[1];
   if(!this.controllers||this.controllers[0]!==p||this.controllers[1]!==q){
    this.controllers=controllers;const co=Math.cos(worldYaw),si=Math.sin(worldYaw);
@@ -77,7 +126,12 @@ export class ArenaDuel {
    q.x=-si*.86;q.z=co*.86;q.yaw=angle(Math.PI-worldYaw);
    p.x=0;p.z=0;p.yaw=angle(-worldYaw);
    p.feet={L:null,R:null};q.feet={L:null,R:null};
-   this.director.record({event:'duel-ready',spacing:.86,mode:this.mode});this.next=.49;
+   this.director.record({event:'duel-ready',spacing:.86,mode:this.mode,...(this.difficulty?{difficulty:this.difficulty}:{})});this.next=this.difficulty?difficultyProfiles[this.difficulty].opening:.49;
+  }
+  this.finished=spec.stage11Finished===true;
+  if(this.finished){
+   for(const c of controllers)c.setIntent({forward:0,strafe:0,turn:0,guard:false});
+   this.steps++;return;
   }
   const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);
   const desired=[Math.atan2(dx,dz),Math.atan2(-dx,-dz)];
@@ -92,6 +146,12 @@ export class ArenaDuel {
    q.setIntent({forward:0,strafe:0,turn:0,guard:false});this.steps++;return;
   }
   const attack=p.action,mode=this.mode;let forward=0,strafe=0,guard=false;
+  if(this.difficulty&&this.health.some(h=>h<=0)){
+   q.setIntent({forward:0,strafe:0,turn:0,guard:false});this.steps++;return;
+  }
+  if(this.difficulty&&mode==='reactive'){
+   q.setIntent(this.chooseOpponent(p,q,d));this.steps++;return;
+  }
   if(mode==='guard')guard=true;
   else if(mode==='parry'){
    guard=true;
@@ -175,7 +235,7 @@ export class ArenaDuel {
   return {outcome:'hit',facing,alignment};
  }
  landed(attacker,victim,def,{force='normal',action,profile}={}){
-  if(!this.active||!this.controllers||!this.targets)return;
+  if(this.finished||!this.active||!this.controllers||!this.targets)return;
   const ai=def.outcome==='parry'?attacker:victim;
   const q=this.controllers[ai],prev=q.action?.entry.id;
   if(def.outcome==='block')return;
@@ -208,7 +268,7 @@ export class ArenaDuel {
  }
  snapshot(){
   if(!this.active||!this.targets)return null;
-  return {mode:this.mode,health:this.health.slice(),minCentreDistance:+this.closest.toFixed(4),bodyWidth:this.bodySpan,
+  return {mode:this.mode,...(this.difficulty?{difficulty:this.difficulty}:{}),health:this.health.slice(),minCentreDistance:+this.closest.toFixed(4),bodyWidth:this.bodySpan,
    fighters:this.targets.map((o,i)=>({id:o.id,xyz:[o.x,o.y-floor,o.z],yaw:o.yaw,targets:'fighter'+(1-i),action:this.actions[i]??'neutral',controller:this.controllers[i]?.input,grounded:this.grounded[i],
     volumes:o.volumes.map(x=>({id:x.id,center:x.p.toArray(),radii:x.r}))}))};
  }

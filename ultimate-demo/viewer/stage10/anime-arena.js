@@ -26,11 +26,16 @@ function lineBox(a,b,w,depth=w){const u=new T.Vector3(...a),v=new T.Vector3(...b
 // Palette, composition, geometry and GLSL are original and require no remote files.
 export function createAnimeArena(scene,bounds){
  const g=new T.Group();g.name='Stage 10D • Amberwind Shrine';scene.add(g);g.visible=false;
- const floorMat=new T.ShaderMaterial({vertexShader:`
+ const groundUniforms={stage11:{value:0},energyPosition:{value:new T.Vector2()},energyColor:{value:new T.Color(0x42adff)},energyStrength:{value:0},feet:{value:Array.from({length:4},()=>new T.Vector3(0,0,0))}};
+ const floorMat=new T.ShaderMaterial({uniforms:groundUniforms,vertexShader:`
  varying vec2 p;
  void main(){p=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
  `,fragmentShader:`
  varying vec2 p;
+ uniform float stage11,energyStrength;
+ uniform vec2 energyPosition;
+ uniform vec3 energyColor;
+ uniform vec3 feet[4];
  float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
  float n(vec2 p){vec2 g=floor(p), f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(g),hash(g+vec2(1,0)),f.x),mix(hash(g+vec2(0,1)),hash(g+vec2(1,1)),f.x),f.y);}
  float band(float d,float w){return 1.-smoothstep(w,w+max(.0008,fwidth(d)),abs(d));}
@@ -73,6 +78,27 @@ export function createAnimeArena(scene,bounds){
   base=mix(base,vec3(.66,.494,.279)*(.77+broadNoise*.17),clamp(motif*.58,0.,1.));
   float dirt=smoothstep(5.1,7.0,max(abs(world.x),abs(world.y-.4)));
   base=mix(base,mix(vec3(.087,.103,.115),vec3(.143,.191,.143),n(world*.86))+vec3(lamplight*.022,lamplight*.010,0.),dirt);
+  if(stage11>.5){
+   // Broad slabs read at normal fight distance. High-frequency grain is
+   // derivative-damped so the floor will not shimmer when orbiting quickly.
+   float grainAA=1.-smoothstep(.04,.15,length(fwidth(world)));
+   float vein=n(vec2(world.x*.68+world.y*1.89,world.y*7.4+world.x*.52));
+   float streak=smoothstep(.37,.74,vein);
+   float aggregate=(n(world*35.+id*3.)-.51)*grainAA;
+   float bevelWarm=bevel*max(0.,f.x-f.y)*.53;
+   float weather=smoothstep(.49,.80,n(world*6.1)+grout*.11);
+   base+=vec3(.07,.050,.041)*(streak-.48)+vec3(.041,.038,.034)*aggregate;
+   base+=vec3(.13,.082,.039)*bevelWarm;
+   base=mix(base,mix(vec3(.122,.155,.171),vec3(.134,.156,.090),moss),weather*.12);
+   vec2 lit=world-energyPosition; float halo=exp(-dot(lit,lit)*4.8);
+   base+=energyColor*(halo*.17*energyStrength);
+   float contact=0.;
+   for(int i=0;i<4;i++){
+    vec2 d=(world-feet[i].xy)*vec2(1.25,.79);
+    contact+=exp(-dot(d,d)*34.)*feet[i].z*.31;
+   }
+   base*=1.-min(.56,contact);
+  }
   float fog=1.-exp(-max(0.,distance(cameraPosition.xz,world)-7.)*.075);
   base=mix(base,vec3(.31,.27,.32),fog*.68);
   gl_FragColor=vec4(base,1.);
@@ -272,6 +298,32 @@ export function createAnimeArena(scene,bounds){
  for(let i=0;i<56;i++)motes.setColorAt(i,color(['#ed9a9b','#ffbdb0','#da879d','#ffd3b4'][i%4]));
  const lamps=batch(g,new T.PlaneGeometry(1.04,1.04),glowMat,lanterns.map(a=>({xyz:a.xyz,size:[1,1,1]})),'Batched amber lantern glow');
  g.userData.select=(enabled)=>{g.visible=enabled;};
+ const energyWorld=new T.Vector3(),footWorld=new T.Vector3(),feet=new WeakMap();
+ g.userData.stage11=(enabled,energy,actors=[])=>{
+  groundUniforms.stage11.value=enabled?1:0;
+  if(!enabled||!g.visible)return;
+  for(let i=0;i<2;i++){
+   const actor=actors[i];
+   if(actor&&!feet.has(actor))feet.set(actor,["L","R"].map(side=>{
+    const find=label=>actor.bones.find(b=>b.name.toLowerCase().replace(/[^a-z]/g,'')===label+side.toLowerCase());
+    return find("toe")??find("foot");
+   }));
+   const nodes=feet.get(actor);
+   for(let j=0;j<2;j++){
+    const f=groundUniforms.feet.value[i*2+j],bone=nodes?.[j];
+    if(bone&&actor.root.visible){
+     bone.getWorldPosition(footWorld);
+     f.set(footWorld.x,footWorld.z,1-T.MathUtils.smoothstep(footWorld.y-Y,.052,.43));
+    }else f.z=0;
+   }
+  }
+  groundUniforms.energyStrength.value=enabled&&energy?.intensity?Math.min(1.4,energy.intensity*.22):0;
+  if(groundUniforms.energyStrength.value>0){
+   energy.getWorldPosition(energyWorld);
+   groundUniforms.energyPosition.value.set(energyWorld.x,energyWorld.z);
+   groundUniforms.energyColor.value.copy(energy.color);
+  }
+ };
  g.userData.view=(camera,elapsed,solid,quality='High')=>{
   if(!g.visible)return;
   camera.getWorldPosition(sky.position);

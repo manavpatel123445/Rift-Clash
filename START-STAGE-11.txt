@@ -1,0 +1,8 @@
+RIFT CLASH · STAGE 11
+Windows: open this extracted folder, then double-click Start-Rift-Clash.cmd (Python 3 required).
+Or run:  py -m http.server 8000 --bind 127.0.0.1
+Open:    http://localhost:8000/ultimate-demo/stage11/
+Mac/Linux: python3 -m http.server 8000 --bind 127.0.0.1
+No install or sign-in for the game itself. Use a WebGL-capable browser.
+Don't double-click the HTML: the model loader needs localhost or HTTPS.
+Read ultimate-demo/stage11/README.md for controls, limitations and credits.

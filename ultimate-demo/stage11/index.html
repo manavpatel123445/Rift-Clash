@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rift Clash · Stage 11</title><link rel="icon" href="./art/crest.svg"><link rel="stylesheet" href="./game.css"></head>
+<body>
+<iframe id="battle" title="Rift Clash 3D battlefield" tabindex="-1"></iframe>
+<div id="atmosphere" aria-hidden="true"></div>
+<header id="brand"><img src="./art/crest.svg" alt="" width="37" height="37"><span>RIFT / CLASH</span><span class="technical">STAGE 11 · PREVIEW</span></header>
+<main id="screen" tabindex="-1"></main>
+<section id="hud" aria-label="Battle status" hidden>
+ <div class="scoreboard">
+  <div class="combatant"><img class="portrait naruto" src="./art/naruto.svg" alt=""><div class="meters"><div class="fighterLabel"><b>NARUTO</b><span id="playerWins"></span><span id="playerHp"></span></div><div class="health"><i id="pTrail"></i><b id="pHealth"></b></div></div></div>
+  <div class="clock" id="clock" aria-label="Round time">90</div>
+  <div class="combatant rival"><img class="portrait" src="./art/rival.svg" alt=""><div class="meters"><div class="fighterLabel"><b>SHRINE RIVAL</b><span id="rivalWins"></span><span id="rivalHp"></span></div><div class="health"><i id="rTrail"></i><b id="rHealth"></b></div></div></div>
+ </div>
+ <p class="pulse" id="feedback" role="status"></p>
+ <div class="combatDeck">
+  <div class="skills"><button type="button" data-command="comboC"><kbd data-display-key="KeyJ">J</kbd> Combo</button><button type="button" data-command="charge"><kbd data-display-key="KeyE">E</kbd> Rasengan</button><button class="ultimate" type="button" data-command="ultimate"><kbd data-display-key="KeyR">R</kbd> <span id="equippedName">Ultimate</span><span id="energy"></span><span class="chargeTrack"><i id="energyFill"></i></span></button></div>
+  <div class="battleTools"><button type="button" aria-pressed="true" id="lockButton" data-act="lock"><span aria-hidden="true">◎</span> Lock on</button><span id="performance" hidden></span><button type="button" data-act="pause"><kbd>ESC</kbd> Pause</button></div>
+ </div>
+</section>
+<noscript>This WebGL game requires JavaScript.</noscript>
+<script type="module" src="./game.js"></script>
+</body></html>

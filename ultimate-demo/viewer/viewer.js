@@ -5,6 +5,7 @@ import {targetAt} from './stage10/training-movement.js';
 import {batchStaticExterior,batchBoundary,batchPropShadows} from "./stage10/render-budget.js";
 import {applyUppercutReach} from './stage10/uppercut.js';
 import {applyComboCReach,restoreComboCReach} from './stage10/combo-c-reach.js';
+import { Stage11Camera } from './stage10/stage11-camera.js';
 import {locomotionArms} from './locomotion-arms.js';
 function armClipEnabled(){return new URLSearchParams(location.search).get('limbEase')==='1';}
 const LIMB_EASE_AUDITION=armClipEnabled();
@@ -38,6 +39,13 @@ const camera=new T.PerspectiveCamera(36,1,.10,20);
 const host=$("viewport"),output=$("status");
 let stage10=null;
 let renderer,statusText="",scenes={},visibleActors=[];
+const arenaCamera=new Stage11Camera();
+let modelProgress={asset:null,stage:"initializing",loaded:0,total:0,error:null};
+window.stage11Render={
+ progress:()=>({...modelProgress}),
+ camera:()=>arenaCamera.report(),
+ resetCamera:()=>arenaCamera.reset()
+};
 let hostSize=null;
 const pools=new Map();
 const perfCounters={frames:0,playbackDraws:0,readbacks:0,captureRedraws:0,ikSolves:0,ikReuses:0,lastSimulatedActors:0,lastActorCount:0,lastDistinctMixers:0,lastMixerMs:0,lastIKMs:0,decodeCount:0,sharedStaticBatches:0};
@@ -460,7 +468,10 @@ function displayedOutline(tier,i,count){
 }
 function render(draw=true){
  const active=scenes[activeKey()];if(!active)return;
- const box=hostSize??host.getBoundingClientRect(),ratio=state.fixedRaster?1:(pixels[liveTier]??1);
+ const box=hostSize??host.getBoundingClientRect();
+ const manual=Number.isFinite(state.resolutionScale)?clamp(state.resolutionScale,.5,1.25):null;
+ const ceiling=state.stage11Camera?Math.sqrt(3100000/Math.max(1,box.width*box.height)):Infinity;
+ const ratio=Math.min(ceiling,manual??(state.fixedRaster?1:(pixels[liveTier]??1)));
  const w=Math.max(1,Math.round(box.width*ratio)),h=Math.max(1,Math.round(box.height*ratio));
  if(renderer.domElement.width!==w||renderer.domElement.height!==h){renderer.setSize(w,h,false);renderer.setViewport(0,0,w,h);}
  const angle=rad(state.key);keyWorld.set(Math.sin(angle),.43,Math.cos(angle)).normalize();
@@ -514,8 +525,12 @@ function render(draw=true){
   peer.root.rotation.y=Math.PI;peer.root.updateMatrixWorld(true);
  }else if(stage10)stage10.sparTarget=null;
  trainingTarget.place(liveTarget?.humanoid?{...liveTarget,enabled:false}:liveTarget);
- frameCamera(w/h,active[0]);updateGroundGrid(active[0]);
- if(stage10?.duel.active&&!stage10.fight&&active.length===2){
+ const gameCamera=state.stage11Camera&&state.continuous&&active[0]&&stage10&&!stage10.fight;
+ const gameTime=stage10?(stage10.time+stage10.pendingTime):0;
+ if(gameCamera)arenaCamera.apply(camera,w/h,active,state.captureFrame,stage10.solid,gameTime);
+ else frameCamera(w/h,active[0]);
+ updateGroundGrid(active[0]);
+ if(!gameCamera&&stage10?.duel.active&&!stage10.fight&&active.length===2){
   const a=active[0].root.position,b=active[1].root.position,framing=state.captureFrame;
   if(framing?.duelFollow!==false){
    const mid=new T.Vector3((a.x+b.x)*.5,Math.max(.82,.86+(a.y+b.y)*.3),(a.z+b.z)*.5);
@@ -538,7 +553,11 @@ function render(draw=true){
    const id=stage10.chargeLifecycle.release(0,action,f.mark.toArray(),stage10.time);
    stage10.chargeLifecycle.finish(id,'cinematic contact',stage10.time);
   }else if(taken&&f.whiffed)stage10.chargeLifecycle.cancel(0,'cinematic socket did not reach the target',stage10.time);
- }else if(stage10){stage10.afterPose(active,liveTarget);}
+ }else if(stage10){
+  stage10.afterPose(active,liveTarget);
+  if(gameCamera&&stage10.settings.actionCamera&&stage10.live.get(active[0]))arenaCamera.protectCinematic(camera,stage10.solid);
+ }
+ stage10?.animeArena.userData.stage11?.(!!state.stage11Camera,stage10?.vfx.chargeLight(),state.contactShadows===false?undefined:active);
  if(draw===false)return;
  perfCounters.lastDistinctMixers=distinctMixers;perfCounters.lastMixerMs=mixerMs;perfCounters.lastIKMs=ikMs;
  const crowdCull=stage10Performance&&!stage10?.fight&&active.length>=4&&state.mode==="full"&&!state.skeleton;
@@ -624,7 +643,18 @@ function pose(next={}){
  $("clip").value=state.clip;render();return Promise.resolve();
 }
 let manifest;
-async function verifiedFile(name){
+async function readModelPart(response,bytes,offset,length,onBytes){
+ if(!response.body){const part=new Uint8Array(await response.arrayBuffer());if(part.byteLength!==length)throw Error("incomplete download");bytes.set(part,offset);onBytes(length);return;}
+ const reader=response.body.getReader();let n=0;
+ try{
+  for(;;){const {done,value}=await reader.read();if(done)break;
+   if(n+value.byteLength>length){await reader.cancel();throw Error("download size mismatch");}
+   bytes.set(value,offset+n);n+=value.byteLength;onBytes(n);
+  }
+ }finally{reader.releaseLock();}
+ if(n!==length)throw Error("incomplete download");
+}
+async function verifiedFile(name,progress){
  if(!manifest){
   manifest=(async()=>{
    const response=await fetch("./assets/stage9d-manifest.json",{cache:"no-store"});
@@ -641,7 +671,8 @@ async function verifiedFile(name){
  const size={"Ultra.glb":26693904,"High.glb":24440348,"Distant.glb":20648900}[name];
  let buffer;
  if(size){
-  const partSize=4500000, bytes=new Uint8Array(size);
+  const partSize=4500000, bytes=new Uint8Array(size), parts=new Uint32Array(Math.ceil(size/partSize));
+  progress?.("download",0,size);
   await Promise.all(Array.from({length:Math.ceil(size/partSize)},async(_,i)=>{
    const length=Math.min(partSize,size-i*partSize);
    for(let attempt=0;attempt<2;attempt++){
@@ -649,9 +680,11 @@ async function verifiedFile(name){
     try{
      const response=await fetch(path+".part"+i+(attempt?"?retry=duel2":""),{signal:cancel.signal});
      if(!response.ok)throw Error("HTTP "+response.status);
-     const part=new Uint8Array(await response.arrayBuffer());
-     if(part.byteLength!==length)throw Error("incomplete download");
-     bytes.set(part,i*partSize);
+     await readModelPart(response,bytes,i*partSize,length,received=>{
+      // Monotonic UI on retry: duplicate transferred bytes never count twice.
+      parts[i]=Math.max(parts[i],received);
+      progress?.("download",parts.reduce((a,b)=>a+b,0),size);
+     });
      break;
     }catch(error){
      if(attempt)throw Error("Couldn't download "+name+" (part "+(i+1)+"): "+(error.name==="AbortError"?"connection timed out":error.message));
@@ -664,20 +697,28 @@ async function verifiedFile(name){
   if(!response.ok)throw Error("Missing bundled Stage 9D asset: "+name);
   buffer=await response.arrayBuffer();
  }
+ progress?.("verify",buffer.byteLength,buffer.byteLength);
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buffer)),b=>b.toString(16).padStart(2,"0")).join("");
  if(digest!==expected)throw Error(name+" does not match the bundled Stage 9D build");
  return {buffer,path,digest};
 }
 async function fetchTier(tier){
  if(!["Ultra","High","Distant"].includes(tier))throw Error("Unknown tier: "+tier);
- if(!templates.has(tier))templates.set(tier,(async()=>{
-  const {buffer,path,digest}=await verifiedFile(tier+".glb");
-  // GLTFLoader decodes once. Do not keep a duplicate raw GLB promise or
-  // make another full ArrayBuffer copy solely for parsing.
-  const template=await loader.parseAsync(buffer,"./assets/");
-  perfCounters.decodeCount++;
-  return {template,path,digest,compiled:{staticBase:new Map(),staticHull:null,hairCompatible:new Map(),animatedClips:null}};
- })());
+ if(!templates.has(tier)){
+  const status={asset:tier,stage:"manifest",loaded:0,total:0,error:null}; modelProgress=status;
+  templates.set(tier,(async()=>{
+   try{
+    const {buffer,path,digest}=await verifiedFile(tier+".glb",(stage,loaded,total)=>Object.assign(status,{stage,loaded,total}));
+    status.stage="decode";
+    // Keep only the parsed rig; the verified buffer is discarded.
+    const template=await loader.parseAsync(buffer,"./assets/");
+    perfCounters.decodeCount++;status.stage="ready";
+    return {template,path,digest,compiled:{staticBase:new Map(),staticHull:null,hairCompatible:new Map(),animatedClips:null}};
+   }catch(error){
+    templates.delete(tier);Object.assign(status,{stage:"error",error:error.message});throw error;
+   }
+  })());
+ }
  return templates.get(tier);
 }
 function updateClipMenu(asset){
@@ -1364,4 +1405,4 @@ async function boot(){
   return syncPixel[0]+syncPixel[1]+syncPixel[2]+syncPixel[3];
  }};await pose(defaults);
 }
-boot().catch(e=>{output.value="Unable to start: "+e.message;console.error(e);});
+boot().catch(e=>{Object.assign(modelProgress,{stage:"error",error:e.message});output.value="Unable to start: "+e.message;console.error(e);});
