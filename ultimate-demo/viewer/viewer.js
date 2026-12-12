@@ -19,7 +19,7 @@ import {MotionController,controllerDemos as controllerReplayCatalog,demoData,sup
 import {ContinuousRig} from "./continuous-rig.js";
 
 const $=id=>document.getElementById(id);
-const defaults={mode:"full",quality:new URLSearchParams(location.search).get("tier")==="Ultra"?"Ultra":"High",expression:"Neutral",strength:1,yaw:0,pitch:0,key:-43,left:0,right:0,blinkL:0,blinkR:0,outline:true,outlinePolicy:"auto",motionBudget:"balanced",wire:false,count:1,background:"dark",clip:"Rest",sequence:"",continuous:false,speed:1,play:false,skeleton:false,socket:false,grid:false,autoFace:true};
+const defaults={mode:"full",quality:(["Ultra","Distant"].includes(new URLSearchParams(location.search).get("tier"))?new URLSearchParams(location.search).get("tier"):"High"),expression:"Neutral",strength:1,yaw:0,pitch:0,key:-43,left:0,right:0,blinkL:0,blinkR:0,outline:true,outlinePolicy:"auto",motionBudget:"balanced",wire:false,count:1,background:"dark",clip:"Rest",sequence:"",continuous:false,speed:1,play:false,skeleton:false,socket:false,grid:false,autoFace:true};
 let state={...defaults};
 const targets=["Confident","Determined","Jaw open","Smile","Angry","Shout"];
 const presets={Neutral:{},Confident:{Confident:.84},Determined:{Determined:.92,"Eye close L":.12,"Eye close R":.12},"Jaw open":{"Jaw open":1},Smile:{Smile:1,Confident:.12},Angry:{Angry:1,Determined:.60},Shout:{Shout:1,Determined:.46},Pain:{Angry:.25,"Jaw open":.48,Determined:.22,"Eye close L":.42,"Eye close R":.52}};
@@ -643,11 +643,20 @@ async function verifiedFile(name){
  if(size){
   const partSize=4500000, bytes=new Uint8Array(size);
   await Promise.all(Array.from({length:Math.ceil(size/partSize)},async(_,i)=>{
-   const response=await fetch(path+".part"+i);
-   if(!response.ok)throw Error("Missing character asset: "+name+" part "+i);
-   const part=new Uint8Array(await response.arrayBuffer());
-   if(part.byteLength!==Math.min(partSize,size-i*partSize))throw Error("Incomplete character asset: "+name+" part "+i);
-   bytes.set(part,i*partSize);
+   const length=Math.min(partSize,size-i*partSize);
+   for(let attempt=0;attempt<2;attempt++){
+    const cancel=new AbortController(),timeout=setTimeout(()=>cancel.abort(),30000);
+    try{
+     const response=await fetch(path+".part"+i+(attempt?"?retry=duel2":""),{signal:cancel.signal});
+     if(!response.ok)throw Error("HTTP "+response.status);
+     const part=new Uint8Array(await response.arrayBuffer());
+     if(part.byteLength!==length)throw Error("incomplete download");
+     bytes.set(part,i*partSize);
+     break;
+    }catch(error){
+     if(attempt)throw Error("Couldn't download "+name+" (part "+(i+1)+"): "+(error.name==="AbortError"?"connection timed out":error.message));
+    }finally{clearTimeout(timeout);}
+   }
   }));
   buffer=bytes.buffer;
  }else{

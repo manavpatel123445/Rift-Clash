@@ -1,7 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
 <link rel="icon" href="data:,"><title>Naruto Stage 9D Advanced Motion · Character rendering lab</title><link rel="stylesheet" href="style.css"></head>
-<body><header><div><small>RIFT CLASH · PRIVATE EXACT-ASSET COMBO REVIEW</small><h1>Character rendering lab</h1></div><output id="status" aria-live="off">Loading · Three.js r160</output></header>
+<body><style>
+ html.embedded,html.embedded body{width:100%;height:100%;margin:0!important;padding:0!important;overflow:hidden}
+ .embedded body>header,.embedded .controls,.embedded .controller-tools,.embedded #labels,.embedded #sampleResult{display:none!important}
+ .embedded main,.embedded #stage,.embedded #viewport{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;display:block!important}
+ .embedded #viewport canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
+ </style><script>if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('embedded');</script><header><div><small>RIFT CLASH · PRIVATE EXACT-ASSET COMBO REVIEW</small><h1>Character rendering lab</h1></div><output id="status" aria-live="off">Loading · Three.js r160</output></header>
 <main><section id="stage" aria-label="Live WebGL character"><div id="labels"></div><div id="viewport" title="Drag to rotate the character"></div></section>
 <section class="controller-tools" aria-label="Continuous motion controller">
 <label class="switch"><input id="continuous" type="checkbox"> Continuous controller</label>
@@ -24,4 +29,4 @@
 <label>Movement workload <select id="motionBudget"><option value="balanced">Balanced</option><option value="reference">Independent reference</option></select></label>
 <label class="switch"><input id="outline" type="checkbox" checked> Outlines</label>
 <div class="buttons"><button id="sample">Measure frames</button><button id="play" aria-pressed="false">Play clip</button><button id="blinkL">Blink L</button><button id="blinkR">Blink R</button><button id="sweep">Sweep light</button><button id="turn">Turntable</button><button id="reset">Reset</button></div></section><output id="sampleResult" aria-live="polite">Frame test uses fixed animation phases and GPU-synchronized readback.</output></main>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script><script type="module" src="viewer.js"></script></body></html>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script><script type="module">import('./viewer.js?v=duel2').catch(error=>{document.getElementById('status').value='Unable to start: '+error.message;});</script></body></html>

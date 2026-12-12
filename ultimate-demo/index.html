@@ -1,16 +1,18 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>Rift Clash | Stage 10D Kinetic Lab</title><link rel="stylesheet" href="./lab.css"></head>
-<body>
-<header class="mast"><div><p class="eyebrow">RIFT CLASH / ULTIMATE SELECT / COMBAT &amp; ARENA LAB</p><h1>Kinetic Lab</h1></div><a href="./review.html">Animation review <span aria-hidden="true">↗</span></a></header>
+<link rel="icon" href="data:,"><title>Rift Clash | Play as Naruto</title><link rel="stylesheet" href="./lab.css?v=duel2"></head>
+<body class="booting">
+<header class="mast"><div><p class="eyebrow">RIFT CLASH / SHRINE DUEL</p><h1>Play as Naruto</h1></div><a id="modeLink" href="?lab=1">Advanced settings</a></header>
 <main class="grid">
 <section class="arena" aria-label="Playable arena">
-<div class="arenaBar"><span id="status" role="status">Loading the bundled character…</span><span class="pill">VISUAL TEST ONLY</span></div>
-<iframe id="scene" title="Playable Three.js arena" tabindex="0"></iframe><output class="duel-score" id="duelScore" hidden></output>
+<div class="arenaBar"><span id="status" role="status">Loading the bundled character…</span><span class="pill">YOU · NARUTO</span></div>
+<div class="fightView"><iframe id="scene" title="Playable Three.js arena" tabindex="0"></iframe><output class="duel-score" id="duelScore" hidden></output>
+<div class="startLayer" id="startLayer"><h2 id="startTitle">Loading Naruto</h2><p id="startNote">Preparing the fighter and shrine. The first load downloads the 3D model.</p><div class="startActions"><button id="startFight" type="button" hidden>Start fight</button><button id="retryFight" type="button" hidden>Retry load</button><button id="lightFight" type="button" hidden>Try lighter graphics</button></div></div></div>
+<div class="fightKeys"><b>WASD</b> Move <b>J</b> Combo <b>E</b> Rasengan <b>R</b> Ultimate <b>F</b> Guard <b>U</b> Dodge <b>Space</b> Jump</div>
 <div class="metrics" aria-label="Live frame and motion metrics"><div><small>FRAME TIME</small><strong id="ms">–</strong></div><div><small>95TH PERCENTILE</small><strong id="p95">–</strong></div><div><small>MOVEMENT</small><strong id="speed">–</strong></div><div><small>ACTION / BUFFER</small><strong id="action">–</strong></div></div>
 </section>
 <aside class="tools" aria-label="Lab controls">
-<section><div class="titleline"><h2>Training setup</h2><button id="reset" type="button">Reset arena</button></div><div class="selectors">
+<section class="trainingTools"><div class="titleline"><h2>Fight setup</h2><button id="reset" type="button">Reset arena</button></div><div class="selectors">
 <label>Graphics<select id="tier"><option>High</option><option>Ultra</option><option>Distant</option></select></label>
 <label>Opponent setup<select id="station"><option value="standard">Standard</option><option value="left">Left station</option><option value="right">Right station</option><option value="far">Long range</option><option value="spar">Humanoid diagnostic</option><option value="duel">Playable duel · blue opponent</option><option value="none">Hidden</option></select></label>
 <label>Duel opponent<select id="duelMode"><option value="reactive">Reactive fighter</option><option value="open">Open practice</option><option value="guard">Directional guard practice</option><option value="parry">Timed parry practice</option><option value="evade">Evasive footwork</option><option value="counter">Counterattack practice</option></select></label>
@@ -30,11 +32,11 @@
 <p id="ultimateStatus" aria-live="polite"></p></div>
 <div class="actions"><button id="elementFire">Play element <kbd>G</kbd></button><button id="specials">Simultaneous Rasengan</button><button id="mixed" title="Assigns different abilities to the fighters currently loaded">Mixed abilities</button><button id="fightTake">Watch Rasengan duel</button><label>Replay target <select id="cinematicBranch"><option value="hit">Open</option><option value="block">Guarding</option><option value="miss">Evading</option></select></label><button id="ultimateTake">Watch Kurama cutscene</button><button id="barrageTake">Watch 5K Uzumaki Barrage</button><button id="windTake">Watch True Wind Style</button><button id="megaTake">Watch Massive Rasengan Mega Barrage · Demo</button><button id="cancelTake">Exit cinematic <kbd>Esc</kbd></button></div>
 <p class="vfx-metrics"><strong id="vfxCounts">–</strong><br><span id="vfxEvent">No contacts yet</span><br><span id="collisionEvent">Collision on</span></p></section>
-<section><div class="titleline"><h2>Controls</h2><span>Click the arena to focus</span></div>
+<section class="diagnostic"><div class="titleline"><h2>Controls</h2><span>Click the arena to focus</span></div>
 <dl><div><dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd></div><div><dt>Sprint / walk</dt><dd><kbd>Shift</kbd> <kbd>C</kbd></dd></div><div><dt>Jump / aerial attack</dt><dd><kbd>Space</kbd> <kbd>H</kbd></dd></div><div><dt>Dash / dodge / guard / parry</dt><dd><kbd>X</kbd> <kbd>U</kbd> <kbd>F</kbd> <kbd>O</kbd></dd></div><div><dt>Combo C / B / A</dt><dd><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></dd></div><div><dt>Equipped ultimate</dt><dd><kbd>R</kbd></dd></div><div><dt>Rasengan / test hit</dt><dd><kbd>E</kbd> <kbd>I</kbd></dd></div><div><dt>Camera orbit</dt><dd>Right-drag · scroll</dd></div></dl>
 <div class="actions"><button data-action="comboC" class="leader">Combo C <small>Primary</small></button><button data-action="comboB">Combo B</button><button data-action="comboA">Combo A</button><button data-action="charge">Rasengan</button><button data-action="heavy">Heavy</button><label class="singleMove">Single strike <select id="strike"><option value="jab">Jab</option><option value="cross">Cross</option><option value="uppercut">Uppercut</option><option value="frontKick">Front kick</option><option value="sideKick">Side kick</option><option value="roundhouse">Roundhouse</option><option value="spinningKick">Spinning kick</option><option value="launcher">Launcher</option></select></label><button id="strikeFire">Test strike</button><button data-action="hit">Test interruption</button></div></section>
-<section><h2>Action log</h2><ol id="log"><li>No inputs yet.</li></ol></section>
+<section class="diagnostic"><h2>Action log</h2><ol id="log"><li>No inputs yet.</li></ol></section>
 </aside></main>
 <footer>Offline Stage 10 diagnostic. Broken props are cosmetic. The stationary pad never changes gameplay or damage.</footer>
-<script type="module" src="./lab.js"></script>
+<script type="module">import('./lab.js?v=duel2').catch(error=>{document.getElementById('status').textContent='Game scripts did not load.'; document.getElementById('startTitle').textContent='Could not open the fight';document.getElementById('startNote').textContent=error.message;const retry=document.getElementById('retryFight');retry.hidden=false;retry.onclick=()=>location.reload();});</script>
 </body></html>

@@ -1,7 +1,26 @@
 import {ULTIMATES} from './viewer/stage10/ultimate-roster.js';
 const $=id=>document.getElementById(id);
 const iframe=$('scene');
-const recording=new URLSearchParams(location.search).get('record')==='1';
+const query=new URLSearchParams(location.search);
+const recording=query.get('record')==='1', playMode=query.get('lab')!=='1'&&!recording;
+let started=!playMode, roundOver=false;
+if(playMode)document.body.classList.add('play-mode');
+else {$('startLayer').hidden=true;$('modeLink').href='./?duel=1&scenery=shrine';$('modeLink').textContent='Back to fight';}
+const initialTier=query.get('tier')==='Distant'?'Distant':'High';
+$('tier').value=initialTier;
+function focusFight(){iframe.contentWindow.focus();}
+function startScreen(title,note,action){
+ $('startTitle').textContent=title;$('startNote').textContent=note;$('startLayer').hidden=false;
+ $('startFight').hidden=!action;$('startFight').textContent=action||'Start fight';
+}
+function beginFight(){
+ if(!ready||pending)return;
+ if(roundOver){roundOver=false;reset();}
+ started=true;$('startLayer').hidden=true;focusFight();
+}
+$('startFight').onclick=beginFight;
+$('retryFight').onclick=()=>location.reload();
+$('lightFight').onclick=()=>{const url=new URL(location.href);url.searchParams.set('tier','Distant');location.href=url;};
 const fx=()=>iframe.contentWindow.stage10;
 const stations={
  duel:Object.freeze({x:.06,y:-.021,z:1.045,humanoid:true,duel:true,id:'fighter1'}),
@@ -19,7 +38,15 @@ const motion=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyC
 const moves={KeyJ:'comboC',KeyK:'comboB',KeyL:'comboA',KeyX:'dash',KeyU:'dodge',Space:'jump',KeyH:'aerialAttack',KeyE:'charge',KeyR:'ultimate',KeyI:'hit',KeyO:'parry',KeyP:'heavy',KeyT:'ultimate',KeyG:'element'};
 const valid=k=>motion.has(k)||k in moves;
 const {min,max,hypot}=Math;
-function showError(e){$('status').textContent=String(e?.message??e);pending=false;}
+function showError(e){
+ const message=String(e?.message??e);pending=false;document.body.classList.remove('booting');
+ $('status').textContent=message;
+ if(!window.riftLab){
+  ready=false;const gpu=/webgl|graphics context/i.test(message);
+  startScreen(gpu?'3D graphics could not start':'The arena could not load',gpu?'Enable graphics acceleration in your browser, restart it, then retry. Chrome or Edge are also options.':message);
+  $('retryFight').hidden=false;$('lightFight').hidden=gpu||initialTier==='Distant';
+ }
+}
 function fighterCount(){if($('station').value==='duel')return 2;return Math.max($('station').value==='spar'?2:1,Number($('crowd').value));}
 function options(){
  const p=stations[$('station').value];
@@ -28,14 +55,14 @@ function options(){
 }
 function caps(s){return String(s??'').replace(/^S9D /,'').replace('Combo C - Licensed Adaptation','Combo C');}
 function syncIntent(){
- if(!ready||pending||fx()?.fightState())return;
+ if(!ready||pending||!started||roundOver||fx()?.fightState())return;
  const f=Number(keys.has('KeyF'));
  api.setIntent({forward:Number(keys.has('KeyW'))-Number(keys.has('KeyS')),strafe:Number(keys.has('KeyD'))-Number(keys.has('KeyA')),
  turn:0,guard:!!f,gait:(keys.has('ShiftLeft')||keys.has('ShiftRight'))?'sprint':keys.has('KeyC')?'walk':'run'},0);
 }
 function loose(){keys.clear();syncIntent();drag=null;}
 function cmd(action){
- if(!ready||pending||fx()?.fightState())return null;
+ if(!ready||pending||!started||roundOver||fx()?.fightState())return null;
  fx()?.unlock();
  if(action==='ultimate'){
   const k=$('ultimateSelect').value,o=fx().ultimate(k);
@@ -47,7 +74,7 @@ function cmd(action){
 function digit(e,down,child){
  if(e.code==='Escape'&&down&&ready&&fx()?.fightState()){e.preventDefault();e.stopImmediatePropagation();return finishCinematic();}
  if(!valid(e.code)||((e.metaKey||e.ctrlKey)&&!child)||['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target?.tagName)&&e.code==='Space')return;
- if(!ready||pending)return;
+ if(!ready||pending||!started||roundOver)return;
  e.preventDefault();e.stopImmediatePropagation();
  if(motion.has(e.code)){
   if(down){keys.add(e.code);if(e.code==='KeyF'&&!e.repeat)cmd('block');}
@@ -59,7 +86,7 @@ async function renderPose(o={}){if(!api)return;try{await api.pose({...options(),
 async function reset(){
  if(!ready||pending)return;pending=true;keys.clear();returnAfterKurama=false;
  try{fx().stopFight();fx().reset();await api.setControllerEnabled(true,{play:!recording});api.setFootLocks(true);
- await api.pose({...options(),background:'dark',grid:false,mode:'full',count:fighterCount(),play:!recording,
+ await api.pose({...options(),background:'dark',grid:false,mode:'full',count:fighterCount(),quality:$('tier').value,play:!recording,
    outlinePolicy:'auto',fixedRaster:true,motionBudget:'balanced',continuous:true});api.resetFrameProfile();lastFeed=null;}
  catch(e){showError(e);}
  finally{pending=false;}
@@ -125,7 +152,13 @@ function tick(time){
    const hit=f.latest.findLast(e=>['contact','impact','break','element-impact','element-miss'].includes(e.event));
    const duel=fx().fightState(),spar=fx().duelState();
    $('duelScore').hidden=!spar;
-   if(spar)$('duelScore').textContent='ORANGE  '+spar.health[0]+'   /   BLUE  '+spar.health[1];
+   if(spar){
+    $('duelScore').textContent='YOU · NARUTO  '+spar.health[0]+'  /  RIVAL  '+spar.health[1];
+    if(playMode&&started&&!roundOver&&spar.health.some(h=>h<=0)){
+     loose();roundOver=true;started=false;
+     startScreen(spar.health[1]<=0?'You win!':'Rival wins', 'Start another round to try a new combo or ultimate.', 'Rematch');
+    }
+   }
    $('collisionEvent').textContent=duel?(duel.label??'Duel')+' · '+duel.phase:f.collision?.lastMove?.blocked?'Stopped by '+f.collision.lastMove.contacts.join(', '):f.settings.solid?'Solid collision on':'Solid collision off';
    if(spar)$('collisionEvent').textContent='Duel · '+spar.mode+' · two independent colliders';
    $('vfxEvent').textContent=hit?(hit.strike||hit.prop||hit.action||hit.element)+' · '+(hit.outcome||(hit.event==='element-miss'?'miss':'broken')):'No contacts yet';
@@ -147,7 +180,7 @@ window.addEventListener('keydown',e=>digit(e,true,false),true);
 window.addEventListener('keyup',e=>digit(e,false,false),true);
 window.addEventListener('blur',loose);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)loose();});
-$('reset').onclick=reset;
+$('reset').onclick=()=>{if(!ready||pending)return;roundOver=false;started=true;$('startLayer').hidden=true;return reset().then(focusFight);};
 $('tier').onchange=setTier;$('crowd').onchange=setTier;
 $('station').onchange=()=>setTier();$('duelMode').onchange=()=>reset();$('targetMotion').onchange=()=>renderPose();
 $('energy').onchange=()=>renderPose();
@@ -179,21 +212,26 @@ $('ultimateSelect').onchange=()=>{
 };
 $('specials').onclick=()=>{if(!ready)return;fx().unlock();return fx().benchmarkSpecials();};
 $('mixed').onclick=()=>{if(!ready)return;fx().unlock();return fx().benchmarkMixed();};
-iframe.src='./viewer/index.html?stage10=1'+(recording?'&capture=1':'')+'&limbEase='+new URLSearchParams(location.search).get('limbEase')+'&perfBudget='+new URLSearchParams(location.search).get('perfBudget');
+iframe.src='./viewer/index.html?stage10=1&embed=1&boot=duel2&tier='+initialTier+(recording?'&capture=1':'')+'&limbEase='+query.get('limbEase')+'&perfBudget='+query.get('perfBudget');
+if(playMode){$('station').value='duel';$('duelMode').value='open';$('scenery').value='shrine';}
+const slowNotice=setTimeout(()=>{if(!ready){$('startNote').textContent='The model is still downloading. You can retry or try lighter graphics.';$('retryFight').hidden=false;$('lightFight').hidden=initialTier==='Distant';}},12000);
 async function init(){
  if(location.protocol==='file:'){showError('Open the extracted folder over localhost. See the README.');return;}
  try{
-  for(let attempt=0;attempt<360;attempt++){
+  for(let attempt=0;attempt<1000;attempt++){
    const w=iframe.contentWindow;const status=w.document?.querySelector('#status')?.value;
    if(status?.startsWith('Unable'))throw Error(status);
    if(w.stage9?.metric()?.boneCount){api=w.stage9;break;}
    await new Promise(r=>setTimeout(r,80));
   }
-  if(!api)throw Error('Could not start the local viewer. Check its bundled assets and WebGL.');
+  if(!api)throw Error('The fighter did not finish loading. Retry or try lighter graphics.');
   if(new URLSearchParams(location.search).get('duel')==='1')$('station').value='duel';
   if(new URLSearchParams(location.search).get('scenery')==='shrine')$('scenery').value='shrine';
   sceneBindings();ready=true;configure();await reset();
-  $('status').textContent='Ready · keyboard and pointer controls active';
+  document.body.classList.remove('booting');
+  $('retryFight').hidden=true;$('lightFight').hidden=true;
+  if(playMode){$('status').textContent='Ready to fight';startScreen('Naruto vs. Rival','You control Naruto. Press J to combo and R to use your equipped ultimate.','Start fight');}
+  else $('status').textContent='Ready · keyboard and pointer controls active';
   window.riftLab={
    get ready(){return ready&&!pending},recording,
    step:(dt,draw=true)=>{if(!recording)throw Error('Manual stepping is diagnostic-only');return api.stepController(dt,draw);},
@@ -203,6 +241,6 @@ async function init(){
    recentInput:()=>Array.from(keys),command:cmd,fx:()=>fx().debug(),events:()=>fx().events(),profile:on=>fx().profile(on),fight:()=>fx().fightState(),renderStats:()=>fx().renderStats(),settings:o=>fx().configure(o),specials:()=>fx().benchmarkSpecials(),mixed:()=>fx().benchmarkMixed(),chargeLedger:o=>fx().chargeLedger(o),
   };
   requestAnimationFrame(tick);
- } catch(e){showError(e);}
+ } catch(e){showError(e);} finally {clearTimeout(slowNotice);}
 }
 init();
