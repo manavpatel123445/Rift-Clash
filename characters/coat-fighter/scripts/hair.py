@@ -47,7 +47,7 @@ def push_out(p, margin):
     return p
 
 
-def grow(root, flow, length, segs=11, gravity=0.55, curl=0.0, margin=0.05, wander=0.25):
+def grow(root, flow, length, segs=11, gravity=0.55, curl=0.0, margin=0.05, wander=0.25, flick=0.0):
     path, p = [root], root.copy()
     t = flow.normalized()
     ds = length / segs
@@ -55,7 +55,8 @@ def grow(root, flow, length, segs=11, gravity=0.55, curl=0.0, margin=0.05, wande
     for i in range(segs):
         f = (i + 1) / segs
         t = (t + Vector((0, 0, -1)) * gravity * ds * 9 + side * curl * f * ds * 9
-             + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * wander * ds * 4).normalized()
+             + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * wander * ds * 4
+             + (p - CEN).normalized() * flick * f * f * ds * 9).normalized()       # tips kick outward
         p = push_out(p + t * ds, margin * (1 - 0.4 * f))
         path.append(p.copy())
     return path
@@ -118,16 +119,22 @@ for i in range(70):
           jitter(0.046, 0.006), 0.012)
 
 # 1. fringe: forward then down over the forehead, tips at / just below the brows
-for i in range(28):
-    az = -60 + 120 * (i + rnd.random() * 0.6) / 28
-    root = surf(az * 0.85, jitter(56, 5), 1.01)
-    flow = Vector((math.sin(math.radians(az)) * 0.12, -0.75, -0.9))
-    L = 0.135 + 0.03 * math.cos(math.radians(az * 1.4)) + rnd.uniform(-0.010, 0.014)
-    pth = grow(root, flow, L, gravity=0.8, curl=rnd.uniform(-0.2, 0.2), margin=0.026, wander=0.12)
-    wd = jitter(0.034, 0.004)
-    blade(pth, wd, 0.011, True)
-    if rnd.random() < 0.6:
-        fork(pth, wd, 0.011, True, rnd.uniform(0.45, 0.65))
+# the sheet's fringe is a row of chunky pointed locks of uneven length with gaps
+# between them: each lock is 3-4 clumps from spread roots that converge to one tip
+LOCKS = [(-56, 0.118), (-40, 0.150), (-24, 0.132), (-9, 0.168), (6, 0.140), (21, 0.160), (37, 0.128), (53, 0.112)]
+for caz, L0 in LOCKS:
+    n_cl = rnd.choice((3, 4))
+    for c in range(n_cl):
+        off = (c - (n_cl - 1) / 2) * 4.2
+        az = caz + off
+        root = surf(az * 0.88, jitter(57, 3), 1.01)
+        flow = Vector((math.sin(math.radians(caz)) * 0.12 - off * 0.006, -0.75, -0.9))
+        L = L0 * (1 - 0.12 * abs(off) / 8) + rnd.uniform(-0.006, 0.006)
+        pth = grow(root, flow, L, gravity=0.8, curl=rnd.uniform(-0.12, 0.12), margin=0.026, wander=0.06)
+        wd = jitter(0.030, 0.003)
+        blade(pth, wd, 0.011, True)
+        if rnd.random() < 0.35:
+            fork(pth, wd, 0.011, True, rnd.uniform(0.5, 0.7))
 for az in (-7, 8):                                 # long locks that fall between the eyes
     blade(grow(surf(az, 60, 1.01), Vector((az * 0.01, -0.8, -0.7)), 0.175, gravity=0.8, margin=0.028), 0.018, 0.008, True)
 
@@ -170,6 +177,20 @@ for i in range(60):
     fl = (fl - nrm * fl.dot(nrm) * 1.1).normalized()
     blade(grow(root, fl, rnd.uniform(0.09, 0.15), segs=10, gravity=0.85, curl=rnd.uniform(-0.3, 0.3), margin=0.034, wander=0.12),
           jitter(0.016, 0.004), 0.006, True)
+
+# 2c. tufts that flick out: above the ears and round the back of the crown (sheet silhouette)
+for s_ in (1, -1):
+    for i in range(6):
+        az = s_ * rnd.uniform(68, 112); el = rnd.uniform(28, 52)
+        blade(grow(surf(az, el, 1.03), Vector((s_ * 0.25, -0.15, -1)), rnd.uniform(0.07, 0.10), segs=9, gravity=0.7,
+                   curl=s_ * rnd.uniform(-0.2, 0.2), margin=0.03, wander=0.12, flick=rnd.uniform(0.5, 0.9)),
+              jitter(0.026, 0.004), 0.009, True)
+for i in range(8):
+    az = rnd.uniform(140, 220); el = rnd.uniform(35, 68)
+    root = surf(az, el, 1.03)
+    blade(grow(root, (root - surf(*WHORL)).normalized() + Vector((0, 0, -0.6)), rnd.uniform(0.06, 0.09), segs=9, gravity=0.6,
+               curl=rnd.uniform(-0.3, 0.3), margin=0.035, wander=0.15, flick=rnd.uniform(0.4, 0.8)),
+          jitter(0.026, 0.004), 0.009, True)
 
 # 3. sides: down and slightly forward, covering the top of the ears
 for s_ in (1, -1):

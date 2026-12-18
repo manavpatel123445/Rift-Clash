@@ -102,7 +102,7 @@ new GLTFLoader().load("export/CoatFighter.glb"+(Q.get("v")?"?v="+Q.get("v"):""),
   const meshes=[]; root.traverse(o=>{ if(o.isMesh){ o.frustumCulled=false; meshes.push(o); orig.set(o,o.material);
     if(o.morphTargetDictionary&&Object.keys(o.morphTargetDictionary).length>20) faceMesh=o; }});
   for(const o of meshes){
-    if(o===faceMesh) continue;
+    if(o===faceMesh||/FACE|EYE|_SKIN/.test(o.material.name)&&!/Body/.test(o.material.name)) continue;   // no ink on face parts
     const w=/Hair/.test(o.name)?0.0016:0.0026;
     const ol=o.clone(); ol.material=outlineMat(w); ol.renderOrder=-1; o.parent.add(ol); outlines.push(ol);
   }
