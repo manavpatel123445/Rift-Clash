@@ -13,7 +13,7 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C
 
-TUNE = {"lid": 0.42, "brow_angry": 0.22, "mouth_down": 0.12, "jaw_narrow": 0.085, "chin_drop": 0.007}
+TUNE = {"lid": 0.47, "eye_angry": 0.18, "brow_angry": 0.22, "mouth_down": 0.12, "jaw_narrow": 0.12, "chin_drop": 0.014}
 bpy.ops.wm.open_mainfile(filepath=os.path.join(C.ROOT, "work", "cf_fit.blend"))
 face = bpy.data.objects["CF_Face"]
 me = face.data
@@ -38,17 +38,22 @@ basis = get(keys["Basis"])
 delta = lambda name: get(keys[name]) - basis
 
 # ---- 1. bake the resting expression -----------------------------------------------
-rest = TUNE["lid"] * delta("EYE_Close") + TUNE["brow_angry"] * delta("BRW_Angry") + TUNE["mouth_down"] * delta("MTH_Down")
+# half-lidded, sharper almond eyes (a touch of EYE_Angry), low calm brows, flat mouth
+parts = {"EYE_Close": TUNE["lid"], "EYE_Angry": TUNE["eye_angry"], "BRW_Angry": TUNE["brow_angry"], "MTH_Down": TUNE["mouth_down"]}
+D = {k: delta(k) for k in parts}
+def rest_without(*skip):
+    return sum((w * D[k] for k, w in parts.items() if k not in skip), np.zeros_like(basis))
 eye_closers = {"EYE_Close", "EYE_Close_L", "EYE_Close_R"}
 abs_keys = {kb.name: get(kb) for kb in keys}
 for kb in keys:
-    if kb.name in eye_closers:
-        # keep the fully closed pose exactly where it was, minus the brow/mouth part
-        put(kb, abs_keys[kb.name] + TUNE["brow_angry"] * delta("BRW_Angry") + TUNE["mouth_down"] * delta("MTH_Down"))
+    if kb.name in eye_closers:      # keep the fully closed pose exactly where it was
+        put(kb, abs_keys[kb.name] + rest_without("EYE_Close", "EYE_Angry"))
     elif kb.name.startswith("BRW_"):
-        put(kb, abs_keys[kb.name] + TUNE["lid"] * delta("EYE_Close") + TUNE["mouth_down"] * delta("MTH_Down"))
+        put(kb, abs_keys[kb.name] + rest_without("BRW_Angry"))
+    elif kb.name == "EYE_Angry":
+        put(kb, abs_keys[kb.name] + rest_without("EYE_Angry"))
     else:
-        put(kb, abs_keys[kb.name] + rest)
+        put(kb, abs_keys[kb.name] + rest_without())
 
 # ---- 2. adult lower face: slimmer jaw and cheeks, slightly longer chin ----------------
 def smooth(e0, e1, x):
@@ -79,13 +84,20 @@ def ramp(dark, light, gamma=1.0):
     d, l = np.array(dark, np.float32), np.array(light, np.float32)
     return lambda c: d + (l - d) * np.clip(lum(c), 0, 1) ** gamma
 
-recolor(img_of("EyeIris"), ramp((0.03, 0.03, 0.04), (0.60, 0.60, 0.65), 1.15))       # grey iris
+def iris(c):                                                                           # mid-grey iris, dark rim + pupil
+    l = lum(c); ref = max(float(np.percentile(l[l < 0.9], 97)), 1e-3) if (l < 0.9).any() else 1.0
+    t = np.clip(l / ref, 0, 1) ** 0.7
+    return np.array((0.05, 0.05, 0.06), np.float32) + (np.array((0.62, 0.62, 0.66), np.float32) - 0.05) * t
+recolor(img_of("EyeIris"), iris)
 for part in ("EyeHighlight", "EyeExtra"):                                              # no orange glints
     recolor(img_of(part), lambda c: np.repeat(lum(c), 3, axis=1))
 recolor(img_of("FaceBrow"), ramp((0.025, 0.022, 0.028), (0.10, 0.09, 0.10)))           # black brows
 recolor(img_of("HairBack"), ramp((0.018, 0.017, 0.022), (0.16, 0.16, 0.19), 1.6))      # black hair cap
-for part in ("Face_00_SKIN", "Body_00_SKIN"):                                           # pale neutral skin
-    recolor(img_of(part), lambda c: np.clip(c * np.array([1.03, 1.0, 1.02], np.float32) + np.array([0.035, 0.03, 0.035], np.float32), 0, 1))
+def skin(c):                       # pale neutral skin; halve the saturation so the pink under-eye blush goes
+    c = lum(c) + 0.45 * (c - lum(c))
+    return np.clip(c * np.array([1.04, 1.0, 0.99], np.float32) + np.array([0.04, 0.03, 0.03], np.float32), 0, 1)
+for part in ("Face_00_SKIN", "Body_00_SKIN"):
+    recolor(img_of(part), skin)
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(C.ROOT, "work", "cf_face.blend"))
 print("FACE OK", TUNE)

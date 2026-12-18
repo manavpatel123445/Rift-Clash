@@ -2,16 +2,21 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Coat Fighter · model check</title>
 <style>
-html,body{margin:0;height:100%;background:#9a9aa3;font:14px/1.4 system-ui,sans-serif;color:#111;overflow:hidden}
+html,body{margin:0;height:100%;background:#b4b4bc;font:14px/1.4 system-ui,sans-serif;color:#111;overflow:hidden}
 canvas{display:block}
-#ui{position:fixed;left:12px;top:12px;background:#ffffffd9;border-radius:10px;padding:10px 12px;display:grid;gap:8px;max-width:280px}
+#ui{position:fixed;left:12px;top:12px;background:#ffffffd9;border-radius:10px;padding:10px 12px;display:grid;gap:8px;max-width:280px;z-index:2}
 select,button{font:inherit;padding:4px 6px}
 #status{font-size:12px;opacity:.8}
+#ref{position:fixed;left:0;top:0;height:100%;width:50%;object-fit:contain;background:#b4b4bc;display:none}
+body.compare #ref{display:block} body.compare #ui{display:none}
 </style></head>
 <body>
+<img id="ref" alt="concept sheet">
 <div id="ui">
   <b>Coat Fighter · model check</b>
-  <label>Clip <select id="clip"></select></label>
+  <label>Clip <select id="clip"><option value="">Rest pose</option></select></label>
+  <label>View <select id="view"><option>three</option><option>front</option><option>side</option><option>back</option><option>face</option></select></label>
+  <label><input type="checkbox" id="toon" checked> Game look (cel shading + outline)</label>
   <label><input type="checkbox" id="spin"> Turntable</label>
   <label>Expression <select id="face"><option value="">Neutral (tired)</option></select></label>
   <div id="status">Loading…</div>
@@ -20,35 +25,116 @@ select,button{font:inherit;padding:4px 6px}
 <script type="module">
 import * as T from "three";
 import {GLTFLoader} from "../../ultimate-demo/viewer/vendor/three-examples/loaders/GLTFLoader.js";
-const status=document.getElementById("status");
-const r=new T.WebGLRenderer({antialias:true}); r.setPixelRatio(Math.min(devicePixelRatio,2)); r.setSize(innerWidth,innerHeight);
+const Q=new URLSearchParams(location.search);
+const $=id=>document.getElementById(id), status=$("status");
+if(Q.get("compare")){ document.body.classList.add("compare"); $("ref").src=Q.get("compare"); }
+if(Q.has("view")) $("view").value=Q.get("view");
+if(Q.get("toon")==="0") $("toon").checked=false;
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setPixelRatio(Math.min(devicePixelRatio,2));
 r.outputColorSpace=T.SRGBColorSpace; document.body.appendChild(r.domElement);
-const scene=new T.Scene(); scene.background=new T.Color(0x9a9aa3);
-const cam=new T.PerspectiveCamera(30,innerWidth/innerHeight,0.05,50); cam.position.set(1.6,1.25,3.4); cam.lookAt(0,0.95,0);
-scene.add(new T.HemisphereLight(0xffffff,0x555560,1.6));
-const key=new T.DirectionalLight(0xffffff,2.2); key.position.set(2,4,3); scene.add(key);
-const floor=new T.Mesh(new T.CircleGeometry(1.4,48),new T.MeshStandardMaterial({color:0x7d7d86})); floor.rotation.x=-Math.PI/2; scene.add(floor);
+const scene=new T.Scene(); scene.background=new T.Color(0xb4b4bc);
+let cam;
+const hemi=new T.HemisphereLight(0xffffff,0x6a6a72,1.5); scene.add(hemi);
+const key=new T.DirectionalLight(0xffffff,1.0); key.position.set(-1.2,3.2,2.6); scene.add(key);
+r.shadowMap.enabled=true; r.shadowMap.type=T.PCFSoftShadowMap;
+key.castShadow=true; key.shadow.mapSize.set(2048,2048); key.shadow.bias=-0.0004; key.shadow.normalBias=0.012;
+Object.assign(key.shadow.camera,{left:-1.1,right:1.1,top:2.1,bottom:-0.2,near:0.1,far:8}); key.shadow.camera.updateProjectionMatrix();
 const pivot=new T.Group(); scene.add(pivot);
-let mixer, actions={}, current, faceMesh;
-new GLTFLoader().load("export/CoatFighter.glb",g=>{
-  pivot.add(g.scene);
-  g.scene.traverse(o=>{ if(o.isMesh){ o.frustumCulled=false; if(o.morphTargetDictionary&&Object.keys(o.morphTargetDictionary).length>20) faceMesh=o; }});
-  mixer=new T.AnimationMixer(g.scene);
-  const sel=document.getElementById("clip");
+// Anime three-tone shading. The toon gradient is a plain linear ramp, so the
+// lighting term (light angle x cast shadow) can be read back and re-toned per
+// material: warm skin, black hair, cool-shadowed cloth.
+const lin=new Uint8Array(256*4); for(let i=0;i<256;i++){lin.set([i,i,i,255],i*4);}
+const ramp=new T.DataTexture(lin,256,1,T.RGBAFormat); ramp.minFilter=ramp.magFilter=T.LinearFilter; ramp.needsUpdate=true;
+const KEY_I=1.0;
+const TONES={
+  skin:{shadow:[.78,.60,.60],mid:[.95,.83,.79],sun:[1.0,.97,.95],t:[.40,.62],rim:.10},
+  eye:{shadow:[.72,.66,.70],mid:[.90,.88,.90],sun:[1,1,1],t:[.40,.62],rim:0},
+  hair:{shadow:[.42,.42,.47],mid:[.75,.75,.80],sun:[1.12,1.12,1.16],t:[.42,.66],rim:.22},
+  cloth:{shadow:[.58,.58,.66],mid:[.84,.84,.89],sun:[1.03,1.02,1.0],t:[.38,.68],rim:.08},
+  metal:{shadow:[.45,.45,.5],mid:[.8,.8,.85],sun:[1.25,1.25,1.25],t:[.45,.7],rim:.3},
+};
+function kindOf(m){ const n=m.name;
+  if(/EYE|FaceBrow|FaceMouth|Eyelash|Eyeline/.test(n)) return "eye";
+  if(/SKIN/.test(n)) return "skin";
+  if(/Hair|HAIR/.test(n)) return "hair";
+  if(/steel|Buckle/.test(n)) return "metal";
+  return "cloth"; }
+const keyView={value:new T.Vector3()};
+const orig=new Map(), toonMats=new Map(), outlines=[];
+function toonOf(m){
+  if(toonMats.has(m)) return toonMats.get(m);
+  const k=TONES[kindOf(m)];
+  const t=new T.MeshToonMaterial({color:m.color?.clone()??new T.Color(1,1,1),map:m.map??null,gradientMap:ramp,
+    transparent:m.transparent,alphaTest:m.alphaTest,opacity:m.opacity,side:m.side,depthWrite:m.depthWrite});
+  t.name=m.name;
+  t.onBeforeCompile=sh=>{
+    sh.uniforms.uShadow={value:new T.Vector3(...k.shadow)}; sh.uniforms.uMid={value:new T.Vector3(...k.mid)};
+    sh.uniforms.uSun={value:new T.Vector3(...k.sun)}; sh.uniforms.uT={value:new T.Vector2(...k.t)}; sh.uniforms.uRim={value:k.rim};
+    sh.uniforms.uKeyView=keyView;
+    sh.fragmentShader=sh.fragmentShader.replace("void main() {",
+      "uniform vec3 uShadow,uMid,uSun,uKeyView; uniform vec2 uT; uniform float uRim;\nvoid main() {")
+     .replace("#include <opaque_fragment>",`
+      float lit=dot(reflectedLight.directDiffuse,vec3(1.))/max(dot(diffuseColor.rgb,vec3(1.)),1e-4)*PI/${KEY_I.toFixed(2)};
+      float aa=max(fwidth(lit)*.7,.015);
+      vec3 tone=mix(mix(uShadow,uMid,smoothstep(uT.x-aa,uT.x+aa,lit)),uSun,smoothstep(uT.y-aa,uT.y+aa,lit));
+      vec3 vd=normalize(vViewPosition);
+      float rim=pow(1.-clamp(dot(normalize(normal),vd),0.,1.),3.)*step(.5,lit);
+      outgoingLight=diffuseColor.rgb*tone+uRim*rim*diffuseColor.rgb*.8+uRim*rim*.04;
+      #include <opaque_fragment>`);
+  };
+  toonMats.set(m,t); return t;
+}
+function outlineMat(width){
+  const m=new T.MeshBasicMaterial({color:0x141416,side:T.BackSide});
+  m.onBeforeCompile=s=>{ s.vertexShader=s.vertexShader.replace("#include <skinning_vertex>",
+    "#include <skinning_vertex>\n transformed += normalize(objectNormal) * "+width.toFixed(4)+";"); };
+  return m;
+}
+function setToon(on){
+  for(const [o,m] of orig){ o.material=on?(Array.isArray(m)?m.map(toonOf):toonOf(m)):m;
+    const face=o===faceMesh; o.castShadow=on&&!face; o.receiveShadow=on; }
+  for(const o of outlines) o.visible=on;
+  hemi.visible=!on; key.intensity=on?KEY_I:2.4;
+}
+let mixer, actions={}, current, faceMesh, root, box;
+new GLTFLoader().load("export/CoatFighter.glb"+(Q.get("v")?"?v="+Q.get("v"):""),g=>{
+  root=g.scene; pivot.add(root); window.cfRoot=root;
+  const meshes=[]; root.traverse(o=>{ if(o.isMesh){ o.frustumCulled=false; meshes.push(o); orig.set(o,o.material);
+    if(o.morphTargetDictionary&&Object.keys(o.morphTargetDictionary).length>20) faceMesh=o; }});
+  for(const o of meshes){
+    if(o===faceMesh) continue;
+    const w=/Hair/.test(o.name)?0.0016:0.0026;
+    const ol=o.clone(); ol.material=outlineMat(w); ol.renderOrder=-1; o.parent.add(ol); outlines.push(ol);
+  }
+  mixer=new T.AnimationMixer(root);
+  const sel=$("clip");
   for(const c of g.animations.sort((a,b)=>a.name.localeCompare(b.name))){ actions[c.name]=mixer.clipAction(c); sel.add(new Option(c.name.replace("S9D ",""),c.name)); }
   sel.onchange=()=>play(sel.value);
-  const start=g.animations.find(c=>/Combat Idle/.test(c.name))||g.animations[0]; sel.value=start.name; play(start.name);
-  if(faceMesh){ const fs=document.getElementById("face");
+  const want=Q.get("clip"); if(want!==null){ sel.value=want; play(want); } else { const s=g.animations.find(c=>/Combat Idle/.test(c.name)); sel.value=s.name; play(s.name); }
+  if(faceMesh){ const fs=$("face");
     for(const n of Object.keys(faceMesh.morphTargetDictionary)) if(/^(ALL_|EYE_Close$|MTH_A$)/.test(n)) fs.add(new Option(n,n));
     fs.onchange=()=>{ faceMesh.morphTargetInfluences.fill(0); if(fs.value) faceMesh.morphTargetInfluences[faceMesh.morphTargetDictionary[fs.value]]=1; };
   }
-  let tris=0; g.scene.traverse(o=>{ if(o.isMesh) tris+=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3; });
-  status.textContent=`${g.animations.length} clips · ${Math.round(tris/1000)}k triangles`;
-  window.cf={clips:g.animations.length, tris, morphs:faceMesh?Object.keys(faceMesh.morphTargetDictionary).length:0, ok:true};
+  box=new T.Box3().setFromObject(root);
+  setToon($("toon").checked); $("toon").onchange=e=>setToon(e.target.checked);
+  $("view").onchange=frame; frame();
+  let tris=0; meshes.forEach(o=>tris+=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3);
+  status.textContent=`${g.animations.length} clips · ${Math.round(tris/1000)}k triangles · ${box.max.y.toFixed(2)} m tall`;
+  window.cf={clips:g.animations.length,tris,height:box.max.y,ok:true};
 },undefined,e=>{status.textContent="Load failed: "+e.message; window.cf={ok:false,error:String(e.message)};});
-function play(n){ if(current) current.fadeOut(.15); current=actions[n]; current.reset().fadeIn(.15).play(); }
+function play(n){ if(current) current.fadeOut(.15); current=n?actions[n]:null; if(current) current.reset().fadeIn(.15).play(); else mixer.stopAllAction(); }
+function size(){ const w=document.body.classList.contains("compare")?innerWidth/2:innerWidth; r.setSize(w,innerHeight);
+  r.domElement.style.marginLeft=document.body.classList.contains("compare")?"50%":"0"; return w/innerHeight; }
+function frame(){
+  const v=$("view").value, a=size(), face=v==="face";
+  const h=face?0.36:1.95, cy=face?1.62:0.93;
+  cam=new T.OrthographicCamera(-h*a/2,h*a/2,h/2,-h/2,0.01,50);
+  const d={front:[0,0,1],back:[0,0,-1],side:[1,0,0],three:[0.62,0,0.78],face:[0,0,1]}[v];
+  cam.position.set(d[0]*6,cy,d[2]*6); cam.lookAt(0,cy,0);
+}
 const clock=new T.Clock();
-r.setAnimationLoop(()=>{ const dt=clock.getDelta(); mixer?.update(dt); if(document.getElementById("spin").checked) pivot.rotation.y+=dt*.6; r.render(scene,cam); });
-addEventListener("resize",()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); r.setSize(innerWidth,innerHeight); });
+r.setAnimationLoop(()=>{ const dt=clock.getDelta();
+  if(cam){ cam.updateMatrixWorld(); keyView.value.copy(key.position).normalize().transformDirection(cam.matrixWorldInverse); } mixer?.update(dt); if($("spin").checked) pivot.rotation.y+=dt*.6; if(cam) r.render(scene,cam); });
+addEventListener("resize",()=>frame());
 </script>
 </body></html>

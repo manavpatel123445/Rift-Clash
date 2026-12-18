@@ -33,6 +33,7 @@ def surf(az, el, lift=1.0):
     return CEN + Vector((d.x * RAD.x, d.y * RAD.y, d.z * RAD.z)) * lift
 
 
+RING_Z = CEN.z + RAD.z * 0.62
 FACE_C, FACE_R = CEN + Vector((0, -0.022, -0.022)), Vector((RAD.x * 0.92, RAD.y + 0.006, 0.112))
 
 
@@ -60,20 +61,33 @@ def grow(root, flow, length, segs=11, gravity=0.55, curl=0.0, margin=0.05, wande
     return path
 
 
-verts, faces = [], []
-def blade(path, width, thick):
-    """Diamond cross-section, tapering to a point; outward ridge faces away from the head."""
+verts, faces, uvs = [], [], []
+def blade(path, width, thick, sheen=False):
+    """Diamond cross-section, tapering to a point; outward ridge faces away from the head.
+    UV v runs down the clump; on shiny clumps it is re-timed so the texture's shine band
+    (v ~ 0.27) lands where the clump crosses the ring height: an anime 'angel ring'."""
     n0 = len(verts)
+    fc = None
+    if sheen:
+        zs = [p.z for p in path]
+        for i in range(len(zs) - 1):
+            if zs[i] >= RING_Z > zs[i + 1]:
+                fc = (i + (zs[i] - RING_Z) / max(zs[i] - zs[i + 1], 1e-6)) / (len(path) - 1); break
+    def vmap(f):
+        if fc is None: return 0.5 + 0.499 * f
+        g = 0.27 * f / max(fc, 1e-3) if f < fc else 0.27 + 0.73 * (f - fc) / max(1 - fc, 1e-3)
+        return 0.499 * min(g, 1.0)
     for i, p in enumerate(path):
         f = i / (len(path) - 1)
         tng = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
         out = (p - CEN).normalized()
         side = tng.cross(out).normalized()
         out = side.cross(tng).normalized()
-        w = width * (1 - f) ** 0.75 * (0.85 + 0.15 * math.sin(f * math.pi))
+        w = width * (1 - f) ** 0.5 * (0.85 + 0.2 * math.sin(f * math.pi))      # chunky clump, pointed end
         th = thick * (1 - f) ** 0.6
-        for v in (p + side * w, p + out * th, p - side * w, p - out * th * 0.5):
-            verts.append(v)
+        tv = vmap(f)
+        for v, u in zip((p + side * w, p + out * th, p - side * w, p - out * th * 0.5), (0.0, 0.5, 1.0, 0.5)):
+            verts.append(v); uvs.append((u, tv))
     for i in range(len(path) - 1):
         a, b = n0 + i * 4, n0 + (i + 1) * 4
         for k in range(4):
@@ -83,6 +97,15 @@ def blade(path, width, thick):
 
 def jitter(x, s):
     return x + rnd.uniform(-s, s)
+
+
+def fork(path, width, thick, sheen, at=0.5):
+    """a thinner split tip leaving the clump part-way down, diverging to one side"""
+    k = int((len(path) - 1) * at); base = path[k]
+    d = path[-1] - base
+    sd = d.cross(base - CEN).normalized() * rnd.choice((-1, 1))
+    blade(grow(base, d.normalized() + sd * rnd.uniform(0.25, 0.5), d.length * rnd.uniform(0.8, 1.05), segs=7,
+               gravity=0.6, margin=0.02, wander=0.15), width * 0.5, thick * 0.7, sheen)
 
 # 0. inner volume layer: broad, short clumps that hug the scalp (no see-through gaps)
 for i in range(70):
@@ -98,12 +121,15 @@ for i in range(70):
 for i in range(28):
     az = -60 + 120 * (i + rnd.random() * 0.6) / 28
     root = surf(az * 0.85, jitter(56, 5), 1.01)
-    flow = Vector((math.sin(math.radians(az)) * 0.45, -0.85, -0.7))
-    L = 0.125 + 0.03 * math.cos(math.radians(az * 1.4)) + rnd.uniform(-0.012, 0.018)
-    blade(grow(root, flow, L, gravity=0.75, curl=rnd.uniform(-0.25, 0.25), margin=0.03, wander=0.18),
-          jitter(0.028, 0.004), 0.010)
+    flow = Vector((math.sin(math.radians(az)) * 0.12, -0.75, -0.9))
+    L = 0.135 + 0.03 * math.cos(math.radians(az * 1.4)) + rnd.uniform(-0.010, 0.014)
+    pth = grow(root, flow, L, gravity=0.8, curl=rnd.uniform(-0.2, 0.2), margin=0.026, wander=0.12)
+    wd = jitter(0.034, 0.004)
+    blade(pth, wd, 0.011, True)
+    if rnd.random() < 0.6:
+        fork(pth, wd, 0.011, True, rnd.uniform(0.45, 0.65))
 for az in (-7, 8):                                 # long locks that fall between the eyes
-    blade(grow(surf(az, 60, 1.01), Vector((az * 0.01, -0.8, -0.7)), 0.175, gravity=0.8, margin=0.028), 0.018, 0.008)
+    blade(grow(surf(az, 60, 1.01), Vector((az * 0.01, -0.8, -0.7)), 0.175, gravity=0.8, margin=0.028), 0.018, 0.008, True)
 
 # 2. top: swept forward/outward from a whorl at the back of the crown, then falling
 WHORL = (180, 70)
@@ -111,43 +137,101 @@ for i in range(46):
     az = rnd.uniform(-180, 180); el = rnd.uniform(58, 88)
     root = surf(az, el, 1.012)
     away = (root - surf(*WHORL)).normalized()
-    blade(grow(root, away, rnd.uniform(0.10, 0.15), gravity=0.7, curl=rnd.uniform(-0.3, 0.3), margin=0.04, wander=0.2),
-          jitter(0.034, 0.006), 0.012)
-for i in range(7):                                 # a few loose tips for the messy silhouette
+    nrm = (root - CEN).normalized()
+    away = (away - nrm * away.dot(nrm) * 1.15).normalized()      # lie along the scalp, no sideways horns
+    pth = grow(root, away, rnd.uniform(0.11, 0.15), gravity=0.85, curl=rnd.uniform(-0.2, 0.2), margin=0.028, wander=0.1)
+    wd = jitter(0.042, 0.006)
+    blade(pth, wd, 0.013, True)
+    if rnd.random() < 0.5:
+        fork(pth, wd, 0.013, True, rnd.uniform(0.5, 0.7))
+for i in range(8):                                 # thin messy strands lifting off the crown
+    az = rnd.uniform(-160, 160); el = rnd.uniform(62, 86)
+    root = surf(az, el, 1.02)
+    nrm = (root - CEN).normalized()
+    fl = (root - surf(*WHORL)).normalized() + nrm * 0.35
+    blade(grow(root, fl, rnd.uniform(0.04, 0.065), segs=7, gravity=0.45, curl=rnd.uniform(-0.6, 0.6), margin=0.05, wander=0.3),
+          jitter(0.011, 0.003), 0.005, True)
+for i in range(0):                                 # (old loose tips, unused) for the messy silhouette
     az = rnd.uniform(-150, 150); el = rnd.uniform(66, 84)
     root = surf(az, el, 1.03)
     flow = (root - surf(*WHORL)).normalized() + Vector((0, 0, 0.35))
     blade(grow(root, flow, rnd.uniform(0.04, 0.055), segs=6, gravity=0.35, curl=rnd.uniform(-0.5, 0.5), margin=0.07, wander=0.35),
           jitter(0.018, 0.003), 0.008)
 
+# 2b. thin strands laid over the top and fringe: the layered look of the sheet
+for i in range(60):
+    az = rnd.uniform(-180, 180); el = rnd.uniform(50, 88)
+    root = surf(az, el, 1.03)
+    nrm = (root - CEN).normalized()
+    if abs(az) < 65:
+        fl = Vector((math.sin(math.radians(az)) * 0.12, -0.75, -0.9))
+    else:
+        fl = (root - surf(*WHORL)).normalized()
+    fl = (fl - nrm * fl.dot(nrm) * 1.1).normalized()
+    blade(grow(root, fl, rnd.uniform(0.09, 0.15), segs=10, gravity=0.85, curl=rnd.uniform(-0.3, 0.3), margin=0.034, wander=0.12),
+          jitter(0.016, 0.004), 0.006, True)
+
 # 3. sides: down and slightly forward, covering the top of the ears
 for s_ in (1, -1):
     for i in range(18):
         az = s_ * rnd.uniform(55, 125); el = rnd.uniform(15, 55)
         root = surf(az, el, 1.012)
-        flow = Vector((s_ * 0.12, -0.3 if abs(az) < 95 else 0.05, -1))
-        blade(grow(root, flow, rnd.uniform(0.10, 0.14), gravity=0.75, curl=s_ * rnd.uniform(-0.15, 0.3), margin=0.035, wander=0.18),
-              jitter(0.032, 0.005), 0.011)
+        flow = Vector((-s_ * 0.06, -0.3 if abs(az) < 95 else 0.05, -1))
+        blade(grow(root, flow, rnd.uniform(0.08, 0.105), gravity=1.0, curl=-s_ * rnd.uniform(0.0, 0.2), margin=0.014, wander=0.08),
+              jitter(0.038, 0.005), 0.011)
 
 # 4. back and nape: layered, falling straight, ending around the top of the neck
 for i in range(40):
-    az = rnd.uniform(122, 238); el = rnd.uniform(-10, 55)
+    az = rnd.uniform(128, 232); el = rnd.uniform(-10, 55)
     root = surf(az, el, 1.012)
-    flow = Vector((math.sin(math.radians(az)) * 0.12, 0.04, -1))
-    blade(grow(root, flow, rnd.uniform(0.09, 0.13), gravity=0.8, curl=rnd.uniform(-0.25, 0.25), margin=0.03, wander=0.15),
-          jitter(0.036, 0.006), 0.012)
+    flow = Vector((-math.sin(math.radians(az)) * 0.1, 0.04, -1))      # tips taper in toward the nape
+    taper = 1 - 0.45 * abs(az - 180) / 52
+    blade(grow(root, flow, rnd.uniform(0.075, 0.105) * taper, gravity=0.95, curl=rnd.uniform(-0.15, 0.15), margin=0.018, wander=0.08),
+          jitter(0.040, 0.006), 0.012)
 
 me = bpy.data.meshes.new("CF_Hair")
 me.from_pydata([tuple(v) for v in verts], [], faces)
 me.update()
+# blades were wound inside-out: make every face point away from its clump's inside
+import bmesh
+bm = bmesh.new(); bm.from_mesh(me)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+bm.to_mesh(me); bm.free(); me.update()
+_c = np.array(CEN)
+_out = sum(1 for p in me.polygons if p.normal.dot(Vector(p.center) - CEN) > 0)
+print("HAIR outward faces", _out, "of", len(me.polygons))
 for p in me.polygons:
     p.use_smooth = True
+uvl = me.uv_layers.new(name="UVMap")
+lv = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", lv)
+uvl.data.foreach_set("uv", np.array(uvs, np.float32)[lv].ravel())
 hair = bpy.data.objects.new("CF_Hair", me)
 bpy.context.scene.collection.objects.link(hair)
 mat = bpy.data.materials.new("CF Hair | blue-black")
 mat.use_nodes = True
 bsdf = mat.node_tree.nodes["Principled BSDF"]
-bsdf.inputs["Base Color"].default_value = (0.012, 0.012, 0.016, 1)
+# painted hair texture (sRGB values): near-black base, strand lines along each clump,
+# dark clump edges, and on the crown/fringe half (v < 0.5) a jagged grey shine band
+TW, TH = 256, 512
+u = np.linspace(0, 1, TW)[None, :]
+vv = (np.arange(TH)[:, None] + 0.5) / TH
+f = (vv % 0.5) / 0.5
+rs = np.random.RandomState(3)
+st = np.zeros((1, TW))
+for k in range(16):
+    st += rs.uniform(0.3, 1) * np.cos(2 * np.pi * (rs.uniform(4, 14) * u + rs.rand()))
+st /= np.abs(st).max()
+edge = np.exp(-(u / 0.1) ** 2) + np.exp(-((1 - u) / 0.1) ** 2)
+val = 0.15 * (1 + 0.45 * st) * (1 - 0.75 * edge) * (1 - 0.25 * f)
+zig = 0.33 + 0.07 * np.abs((u * 4 % 1) - 0.5) * 2 + 0.03 * st
+shine = (vv < 0.5) & (f > 0.21 - 0.03 * np.abs((u * 3 % 1) - 0.5) * 2) & (f < zig)
+val = np.where(shine, val + 0.24 * (1 - 0.8 * edge) * (0.75 + 0.25 * st), val)
+val = np.clip(val, 0, 1)
+rgba = np.dstack([val * 0.97, val * 0.97, val * 1.04, np.ones_like(val)])
+img = bpy.data.images.new("CF_Hair_tex", TW, TH)
+img.pixels.foreach_set(rgba.astype(np.float32).ravel()); img.pack()
+tex = mat.node_tree.nodes.new("ShaderNodeTexImage"); tex.image = img
+mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
 bsdf.inputs["Roughness"].default_value = 0.62
 if "Specular IOR Level" in bsdf.inputs:
     bsdf.inputs["Specular IOR Level"].default_value = 0.25

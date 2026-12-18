@@ -13,6 +13,23 @@ for o in list(bpy.data.objects):
 bpy.ops.object.select_all(action="DESELECT")
 for o in bpy.data.objects:
     o.select_set(True)
+# anime-style shading normals: bend face and hair normals toward a sphere round the
+# head, so cel shading falls as clean shapes instead of following every bump
+import numpy as np
+def sphere_normals(ob, cen, k):
+    me = ob.data
+    n_ = len(me.vertices)
+    co = np.empty(n_ * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+    vn = np.empty(n_ * 3, np.float32); me.vertices.foreach_get("normal", vn); vn = vn.reshape(-1, 3)
+    w = (ob.matrix_world @ ob.data.vertices[0].co) - ob.data.vertices[0].co      # objects sit at the rig origin
+    sph = co + np.array(w, np.float32) - np.array(cen, np.float32)
+    sph /= np.linalg.norm(sph, axis=1, keepdims=True)
+    n = (1 - k) * vn + k * sph
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    me.normals_split_custom_set_from_vertices([tuple(x) for x in n])
+sphere_normals(bpy.data.objects["CF_Face"], (0.0, 0.035, 1.60), 0.8)
+sphere_normals(bpy.data.objects["CF_Hair"], (0.0, 0.0, 1.62), 0.55)
+
 rig.animation_data.action = None
 for a in bpy.data.actions:
     a.use_fake_user = True

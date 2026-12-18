@@ -51,3 +51,15 @@ blender -b -P scripts/face_shot.py -- cf_hair.blend hair2
   Downloaded from https://opengameart.org/content/vroid-studio-cc0-models ; see
   https://vroid.pixiv.help/hc/en-us/articles/4402614652569
 - Game rig and fight clips — from this repository (`ultimate-demo/viewer/assets/High.glb`).
+
+## Checking against the sheet
+
+`viewer.html?compare=reference/concept-sheet.webp&view=face` (or `full-body.webp`
+with `view=front|three|side|back`) puts the sheet beside the model, drawn with
+anime three-tone shading (warm skin, black hair with a shine ring, cool cloth
+shadows), ink outlines and the fringe's cast shadow on the face. `clip=` picks
+an animation, `toon=0` shows plain shading.
+
+Anime-style shading normals: `export.py` bends the face and hair normals toward
+a sphere round the head, so cel shadows fall as clean shapes.
+

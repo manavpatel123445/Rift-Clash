@@ -29,8 +29,8 @@ def mat(name, rgb, rough=0.7, metal=0.0):
     b.inputs["Roughness"].default_value = rough
     b.inputs["Metallic"].default_value = metal
     return m
-M_COAT = mat("CF Coat | light warm grey", (0.40, 0.385, 0.39), 0.8)
-M_COAT_IN = mat("CF Coat lining | grey", (0.33, 0.32, 0.33), 0.8)
+M_COAT = mat("CF Coat | light warm grey", (0.60, 0.585, 0.57), 0.8)
+M_COAT_IN = mat("CF Coat lining | grey", (0.42, 0.41, 0.41), 0.8)
 M_LEATHER = mat("CF Belt | black leather", (0.018, 0.017, 0.02), 0.45)
 M_STEEL = mat("CF Buckle | brushed steel", (0.45, 0.45, 0.47), 0.35, 1.0)
 M_BUTTON = mat("CF Button | dark horn", (0.03, 0.028, 0.03), 0.4)
@@ -192,9 +192,9 @@ neck = trunk[np.abs(trunk[:, 2] - 1.44) < 0.015]
 nc = np.array([0.0, neck[:, 1].mean() + 0.008])
 nrad = np.percentile(np.hypot(neck[:, 0] - nc[0], neck[:, 1] - nc[1]), 95)
 crow = []
-for h, flare in ((-0.03, 0.034), (0.04, 0.036), (0.095, 0.054)):
+for h, flare in ((-0.03, 0.032), (0.03, 0.036), (0.072, 0.052)):
     row = []
-    for t in np.linspace(math.radians(38), math.radians(322), 41):
+    for t in np.linspace(math.radians(58), math.radians(302), 41):
         r = nrad + flare
         row.append((nc[0] + r * math.sin(t), nc[1] - r * math.cos(t) + 0.004 * h / 0.1, 1.405 + h))
     crow.append(row)
@@ -205,7 +205,7 @@ eb = {b.name: (rig.matrix_world @ b.head_local, rig.matrix_world @ b.tail_local)
 for s in "LR":
     sh, el, wr = eb[f"upper_arm.{s}"][0], eb[f"forearm.{s}"][0], eb[f"hand.{s}"][0]
     inward = Vector((-1 if s == "L" else 1, 0, 0))
-    p0 = sh - inward * 0.012 + Vector((0, 0, -0.006))
+    p0 = sh - inward * 0.010 + Vector((0, 0, -0.014))
     p3 = wr + (wr - el).normalized() * 0.012
     path = [p0.lerp(el, t) for t in np.linspace(0, 1, 10)] + [el.lerp(p3, t) for t in np.linspace(0, 1, 11)[1:]]
     ap = armpts[s]
@@ -225,8 +225,8 @@ for s in "LR":
         else:
             off, rad = np.zeros(3), 0.042
         cen = Vector(np.array(p) + off)
-        rad = min(rad + 0.012, np.interp(f, [0, 0.45, 1], [0.066, 0.058, 0.050]))
-        rad = max(rad, 0.045 if f > 0.85 else 0.0) + (0.007 if f > 0.9 else 0.0) + 0.012 * max(0.0, 1 - f / 0.15)
+        rad = min(rad + 0.012, np.interp(f, [0, 0.45, 1], [0.058, 0.055, 0.050]))
+        rad = max(rad, 0.045 if f > 0.85 else 0.0) + (0.007 if f > 0.9 else 0.0) + 0.005 * max(0.0, 1 - f / 0.15)
         centres.append(cen)
         rows.append([tuple(cen + (nx * math.cos(a) + ny * math.sin(a)) * rad) for a in np.linspace(0, TAU, 20, endpoint=False)])
     # keep the ring centres smooth along the sleeve
@@ -240,12 +240,30 @@ for s in "LR":
     bk = bpy.context.object; bk.name = f"CF_CuffBuckle_{s}"; bk.scale = (0.006, 0.02, 0.016)
     bk.data.materials.append(M_STEEL); parts.append(bk)
     # epaulette from the collar to the shoulder point
-    a, b = Vector((0.06 * (1 if s == "L" else -1), nc[1] + 0.01, 1.445)), sh + Vector((0, 0, 0.055)) - inward * 0.005
+    a, b = Vector((0.07 * (1 if s == "L" else -1), nc[1] + 0.01, 1.448)), sh + Vector((0, 0, 0.040)) + inward * 0.018
     bpy.ops.mesh.primitive_cube_add(size=1, location=(a + b) / 2)
     ep = bpy.context.object; ep.name = f"CF_Epaulette_{s}"
-    ep.scale = ((b - a).length / 2 + 0.01, 0.026, 0.006)
+    ep.scale = ((b - a).length / 2 + 0.008, 0.022, 0.005)
     ep.rotation_euler = (0, math.atan2(a.z - b.z, abs(b.x - a.x)) * (1 if s == "L" else -1), 0)
     ep.data.materials.append(M_COAT); parts.append(ep)
+
+# back yoke: a second layer over the shoulder blades, pointed at the centre back
+def ring_at(z, i):
+    k = int(np.clip(np.searchsorted(-ZS, -z), 1, len(ZS) - 1))
+    g = (ZS[k - 1] - z) / (ZS[k - 1] - ZS[k])
+    return Vector(grid[k - 1][i]).lerp(Vector(grid[k][i]), g), k
+yoke = []
+for v in np.linspace(0, 1, 7):
+    row = []
+    for i in range(20, 61):
+        u = (i - 20) / 40
+        zb = 1.30 - 0.035 * (1 - abs(u - 0.5) * 2)
+        z = 1.445 + (zb - 1.445) * v
+        p, k = ring_at(z, i)
+        n = Vector((p.x, p.y - slices[k][1][1], 0)).normalized()
+        row.append(tuple(p + n * 0.007))
+    yoke.append(row)
+parts.append(grid_mesh("CF_Yoke", yoke))
 
 # buttons (double-breasted) and the back half-belt with buckles
 def ring_point(z, t):
@@ -298,7 +316,7 @@ print("hidden faces removed:", len(kill))
 
 # ---- 2. thickness + materials ------------------------------------------------------------
 for ob in parts:
-    if ob.name.startswith(("CF_Coat", "CF_Sleeve", "CF_Lapel", "CF_Collar")):
+    if ob.name.startswith(("CF_Coat", "CF_Sleeve", "CF_Lapel", "CF_Collar", "CF_Yoke")):
         ob.data.materials.append(M_COAT); ob.data.materials.append(M_COAT_IN)
         sd = ob.modifiers.new("Solidify", "SOLIDIFY"); sd.thickness = 0.0055; sd.offset = -1
         sd.use_rim = True; sd.material_offset = 1; sd.material_offset_rim = 0
@@ -414,7 +432,7 @@ for ob in parts:
 
 # merge the coat pieces into one object (one draw call in game)
 belt = [o for o in parts if o.name.startswith(("CF_TrouserBelt", "CF_TrouserBuckle"))]
-coat_pieces = [o for o in parts if o.name.startswith(("CF_Coat", "CF_Sleeve", "CF_Lapel", "CF_Collar", "CF_Cuff",
+coat_pieces = [o for o in parts if o.name.startswith(("CF_Coat", "CF_Sleeve", "CF_Lapel", "CF_Collar", "CF_Yoke", "CF_Cuff",
                                                          "CF_Epaulette", "CF_BackBelt", "CF_BeltBuckle", "CF_Button"))]
 bpy.ops.object.select_all(action="DESELECT")
 for o in coat_pieces: o.select_set(True)
