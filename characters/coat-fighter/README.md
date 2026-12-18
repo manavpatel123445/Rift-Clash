@@ -22,7 +22,13 @@ trench coat, black shirt, trousers and shoes. Concept: `reference/`.
    sleeves centred on the arms with buckled cuff straps, epaulettes, back half-belt,
    double-breasted buttons. Adds six coat-tail bone chains under the pelvis and
    weights the skirt to them. Deletes arm skin hidden under the sleeves.
-5. `scripts/preview.py <file.blend> <tag> [--all]` – review renders in `renders/`.
+5. `scripts/bake_coat.py` – for each of the 59 clips, simulates the ten coat-tail
+   chains (gravity, inertia, spring back to the A-line, leg collision that keeps
+   cloth on the same side of a rising knee) and keys the result on the tail bones.
+6. `scripts/export.py` – writes `export/CoatFighter.glb`: game rig + coat tails,
+   54 face shape keys, 59 clips. Check it at `viewer.html` (served from the repo
+   root, e.g. http://localhost:8000/characters/coat-fighter/viewer.html).
+7. `scripts/preview.py <file.blend> <tag> [--all]` – review renders in `renders/`.
 
 Run with Blender 5.x (`CF_TMP` = a scratch folder for unpacked files):
 
@@ -32,6 +38,8 @@ blender -b --factory-startup -P scripts/fit_base.py
 blender -b -P scripts/face.py
 blender -b -P scripts/hair.py
 blender -b -P scripts/outfit.py
+blender -b -P scripts/bake_coat.py
+blender -b -P scripts/export.py
 blender -b -P scripts/preview.py -- cf_fit.blend fit --all
 blender -b -P scripts/face_shot.py -- cf_hair.blend hair2
 ```

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coat Fighter · model check</title>
+<style>
+html,body{margin:0;height:100%;background:#9a9aa3;font:14px/1.4 system-ui,sans-serif;color:#111;overflow:hidden}
+canvas{display:block}
+#ui{position:fixed;left:12px;top:12px;background:#ffffffd9;border-radius:10px;padding:10px 12px;display:grid;gap:8px;max-width:280px}
+select,button{font:inherit;padding:4px 6px}
+#status{font-size:12px;opacity:.8}
+</style></head>
+<body>
+<div id="ui">
+  <b>Coat Fighter · model check</b>
+  <label>Clip <select id="clip"></select></label>
+  <label><input type="checkbox" id="spin"> Turntable</label>
+  <label>Expression <select id="face"><option value="">Neutral (tired)</option></select></label>
+  <div id="status">Loading…</div>
+</div>
+<script type="importmap">{"imports":{"three":"../../ultimate-demo/viewer/vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as T from "three";
+import {GLTFLoader} from "../../ultimate-demo/viewer/vendor/three-examples/loaders/GLTFLoader.js";
+const status=document.getElementById("status");
+const r=new T.WebGLRenderer({antialias:true}); r.setPixelRatio(Math.min(devicePixelRatio,2)); r.setSize(innerWidth,innerHeight);
+r.outputColorSpace=T.SRGBColorSpace; document.body.appendChild(r.domElement);
+const scene=new T.Scene(); scene.background=new T.Color(0x9a9aa3);
+const cam=new T.PerspectiveCamera(30,innerWidth/innerHeight,0.05,50); cam.position.set(1.6,1.25,3.4); cam.lookAt(0,0.95,0);
+scene.add(new T.HemisphereLight(0xffffff,0x555560,1.6));
+const key=new T.DirectionalLight(0xffffff,2.2); key.position.set(2,4,3); scene.add(key);
+const floor=new T.Mesh(new T.CircleGeometry(1.4,48),new T.MeshStandardMaterial({color:0x7d7d86})); floor.rotation.x=-Math.PI/2; scene.add(floor);
+const pivot=new T.Group(); scene.add(pivot);
+let mixer, actions={}, current, faceMesh;
+new GLTFLoader().load("export/CoatFighter.glb",g=>{
+  pivot.add(g.scene);
+  g.scene.traverse(o=>{ if(o.isMesh){ o.frustumCulled=false; if(o.morphTargetDictionary&&Object.keys(o.morphTargetDictionary).length>20) faceMesh=o; }});
+  mixer=new T.AnimationMixer(g.scene);
+  const sel=document.getElementById("clip");
+  for(const c of g.animations.sort((a,b)=>a.name.localeCompare(b.name))){ actions[c.name]=mixer.clipAction(c); sel.add(new Option(c.name.replace("S9D ",""),c.name)); }
+  sel.onchange=()=>play(sel.value);
+  const start=g.animations.find(c=>/Combat Idle/.test(c.name))||g.animations[0]; sel.value=start.name; play(start.name);
+  if(faceMesh){ const fs=document.getElementById("face");
+    for(const n of Object.keys(faceMesh.morphTargetDictionary)) if(/^(ALL_|EYE_Close$|MTH_A$)/.test(n)) fs.add(new Option(n,n));
+    fs.onchange=()=>{ faceMesh.morphTargetInfluences.fill(0); if(fs.value) faceMesh.morphTargetInfluences[faceMesh.morphTargetDictionary[fs.value]]=1; };
+  }
+  let tris=0; g.scene.traverse(o=>{ if(o.isMesh) tris+=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3; });
+  status.textContent=`${g.animations.length} clips · ${Math.round(tris/1000)}k triangles`;
+  window.cf={clips:g.animations.length, tris, morphs:faceMesh?Object.keys(faceMesh.morphTargetDictionary).length:0, ok:true};
+},undefined,e=>{status.textContent="Load failed: "+e.message; window.cf={ok:false,error:String(e.message)};});
+function play(n){ if(current) current.fadeOut(.15); current=actions[n]; current.reset().fadeIn(.15).play(); }
+const clock=new T.Clock();
+r.setAnimationLoop(()=>{ const dt=clock.getDelta(); mixer?.update(dt); if(document.getElementById("spin").checked) pivot.rotation.y+=dt*.6; r.render(scene,cam); });
+addEventListener("resize",()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); r.setSize(innerWidth,innerHeight); });
+</script>
+</body></html>

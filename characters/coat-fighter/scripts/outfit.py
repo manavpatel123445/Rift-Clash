@@ -310,7 +310,7 @@ for ob in parts:
             bpy.ops.object.modifier_apply(modifier=m.name)
 
 # ---- 3. coat-tail bones ----------------------------------------------------------------------
-TAILS = {"front": 0.30, "side": 1.45, "back": 2.55}     # angle from the front (radians), mirrored
+TAILS = {"front": 0.30, "fside": 0.85, "side": 1.45, "bside": 2.0, "back": 2.6}     # angle from the front (radians), mirrored
 C.set_mode(rig, "EDIT")
 ebs = rig.data.edit_bones
 inv = rig.matrix_world.inverted()
