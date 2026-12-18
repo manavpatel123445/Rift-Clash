@@ -5,7 +5,7 @@ import common as C, render as R
 blend, tag = sys.argv[sys.argv.index("--") + 1:][:2]
 bpy.ops.wm.open_mainfile(filepath=os.path.join(C.ROOT, "work", blend))
 out = os.path.join(C.ROOT, "renders")
-R.setup()
+R.setup() if "--eevee" not in sys.argv else R.setup_eevee((900, 1200))
 views = ("front", "left", "back", "three") if "--rest" in sys.argv or "--all" in sys.argv else ()
 for v in views:
     R.shoot(os.path.join(out, f"{tag}-{v}.png"), v, ortho=2.0, center_z=0.9)

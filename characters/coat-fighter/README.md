@@ -16,7 +16,13 @@ trench coat, black shirt, trousers and shoes. Concept: `reference/`.
 3. `scripts/hair.py` – ~230 tapered hair clumps grown over a head collision shape:
    inner volume layer, long fringe over the eyes, swept sides, layered nape, a few
    loose crown tips. Seeded, so every run gives the same hair.
-4. `scripts/preview.py <file.blend> <tag> [--all]` – review renders in `renders/`.
+4. `scripts/outfit.py` – black shirt/trousers/shoes (base garments recoloured, tie
+   removed), leather belt, and the long trench coat fitted from the body's convex
+   cross-sections: open front, A-line skirt with soft folds, lapels, popped collar,
+   sleeves centred on the arms with buckled cuff straps, epaulettes, back half-belt,
+   double-breasted buttons. Adds six coat-tail bone chains under the pelvis and
+   weights the skirt to them. Deletes arm skin hidden under the sleeves.
+5. `scripts/preview.py <file.blend> <tag> [--all]` – review renders in `renders/`.
 
 Run with Blender 5.x (`CF_TMP` = a scratch folder for unpacked files):
 
@@ -25,6 +31,7 @@ export CF_TMP=/tmp/cf; mkdir -p $CF_TMP
 blender -b --factory-startup -P scripts/fit_base.py
 blender -b -P scripts/face.py
 blender -b -P scripts/hair.py
+blender -b -P scripts/outfit.py
 blender -b -P scripts/preview.py -- cf_fit.blend fit --all
 blender -b -P scripts/face_shot.py -- cf_hair.blend hair2
 ```
