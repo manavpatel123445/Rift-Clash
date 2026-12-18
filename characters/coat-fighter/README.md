@@ -10,14 +10,23 @@ trench coat, black shirt, trousers and shoes. Concept: `reference/`.
    orientations, so the game's 59 fight clips play on it) stretched to the base's
    taller adult proportions, poses the base onto it and moves the skin weights over.
    Output: `work/cf_fit.blend` (not committed; rebuild it with the script).
-2. `scripts/preview.py <file.blend> <tag> [--all]` – review renders in `renders/`.
+2. `scripts/face.py` – names the 54 VRoid face shape keys, bakes the sheet's tired
+   half-lidded eyes and calm brows into the neutral face (every expression still
+   reaches its full pose), slims the jaw, greys the irises, blackens brows and hair.
+3. `scripts/hair.py` – ~230 tapered hair clumps grown over a head collision shape:
+   inner volume layer, long fringe over the eyes, swept sides, layered nape, a few
+   loose crown tips. Seeded, so every run gives the same hair.
+4. `scripts/preview.py <file.blend> <tag> [--all]` – review renders in `renders/`.
 
 Run with Blender 5.x (`CF_TMP` = a scratch folder for unpacked files):
 
 ```sh
 export CF_TMP=/tmp/cf; mkdir -p $CF_TMP
 blender -b --factory-startup -P scripts/fit_base.py
+blender -b -P scripts/face.py
+blender -b -P scripts/hair.py
 blender -b -P scripts/preview.py -- cf_fit.blend fit --all
+blender -b -P scripts/face_shot.py -- cf_hair.blend hair2
 ```
 
 ## Sources and licences

@@ -40,3 +40,20 @@ def shoot(path, view="front", height=1.8, ortho=2.0, center_z=None, dist=6.0):
     bpy.context.scene.camera = cam
     bpy.context.scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
+
+
+def setup_eevee(res=(800, 800)):
+    """Soft studio look that respects alpha cards (eyeliner, lashes, brows)."""
+    sc = bpy.context.scene
+    sc.render.engine = "BLENDER_EEVEE" if "BLENDER_EEVEE" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE_NEXT"
+    sc.render.resolution_x, sc.render.resolution_y = res
+    sc.view_settings.view_transform = "Standard"
+    w = sc.world or bpy.data.worlds.new("W"); sc.world = w
+    w.use_nodes = True
+    bg = w.node_tree.nodes.get("Background")
+    bg.inputs[0].default_value = (0.62, 0.62, 0.66, 1); bg.inputs[1].default_value = 1.0
+    if not bpy.data.objects.get("CF_key"):
+        for name, rot, e in (("CF_key", (0.9, 0.2, -0.5), 3.0), ("CF_fill", (1.1, -0.2, 2.4), 1.2)):
+            l = bpy.data.objects.new(name, bpy.data.lights.new(name, "SUN"))
+            l.data.energy = e; l.rotation_euler = rot
+            sc.collection.objects.link(l)
