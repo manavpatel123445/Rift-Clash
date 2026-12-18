@@ -1,0 +1,4 @@
+# Blender work files are rebuilt by the scripts
+work/
+*.blend1
+__pycache__/
