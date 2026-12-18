@@ -63,3 +63,15 @@ an animation, `toon=0` shows plain shading.
 Anime-style shading normals: `export.py` bends the face and hair normals toward
 a sphere round the head, so cel shadows fall as clean shapes.
 
+
+## In the game (Stage 11)
+
+`scripts/export.py` also copies the GLB to `ultimate-demo/viewer/assets/CoatFighter.glb`
+and writes its sha256 into `stage9d-manifest.json`, so the game's integrity check accepts it.
+Material names are mapped to the game's shading roles there (skin, cloth, trim, hardware).
+
+Pick him on Stage 11 → Character Select. The choice travels as `?fighter=coat`
+(game.js → lab.js → viewer.js). In viewer.js he replaces only the player (actor 0); the
+rival stays the same. At load the viewer tags his hand and shoe meshes so punches and kicks
+register, and copies Naruto's `RasenganEnergySocket` palm track into his clips so Rasengan
+charges in his hands.

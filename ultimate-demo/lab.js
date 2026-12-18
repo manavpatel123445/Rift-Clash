@@ -267,7 +267,7 @@ if(stage11){
   }
  });
 }
-iframe.src='./viewer/index.html?stage10=1&embed=1&boot=duel2'+(stage11?'&stage11=1':'')+'&tier='+initialTier+(recording?'&capture=1':'')+'&limbEase='+query.get('limbEase')+'&perfBudget='+query.get('perfBudget');
+iframe.src='./viewer/index.html?stage10=1&embed=1&boot=duel2'+(stage11?'&stage11=1':'')+'&tier='+initialTier+(recording?'&capture=1':'')+(query.get('fighter')==='coat'?'&fighter=coat':'')+'&limbEase='+query.get('limbEase')+'&perfBudget='+query.get('perfBudget');
 if(playMode){$('station').value='duel';$('duelMode').value='open';$('scenery').value='shrine';}
 const slowNotice=setTimeout(()=>{if(!ready){$('startNote').textContent='The model is still downloading. You can retry or try lighter graphics.';$('retryFight').hidden=false;$('lightFight').hidden=initialTier==='Distant';}},12000);
 async function init(){

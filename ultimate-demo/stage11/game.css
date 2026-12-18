@@ -60,6 +60,7 @@ kbd{font:700 .76em/1 system-ui;letter-spacing:.05em;padding:.28em .5em;border:1p
 .rival{flex-direction:row-reverse}
 .portrait{display:grid;place-content:center;border:1px solid #ffe5b56b;background:#25213b;color:#dae1f7;width:3rem;height:3rem;flex:none;transform:skewX(-7deg);font-size:1.4rem;font-weight:950}
 .portrait.naruto{background:#752e2c;color:#fff3c6}
+.portrait.coat{background:#3a3d48;color:#ecebe8}
 .meters{width:100%;min-width:0}
 .fighterLabel{display:flex;align-items:center;justify-content:space-between;gap:.2rem;font-size:.75rem;text-shadow:0 2px 5px black}
 .health{height:.9rem;position:relative;background:#1c1a28;border:1px solid #e0edff64;transform:skewX(-8deg);overflow:hidden}

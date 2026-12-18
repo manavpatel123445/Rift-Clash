@@ -492,7 +492,8 @@ function render(draw=true){
   if(state.continuous){
    const t=performance.now();ensureController(q);
    const source=state.motionBudget!=="reference"?contactSolutions.get(q.motionController):null;
-   if(source&&source.controlPlan===q.controlPlan)reuseAuthoredPose(q,source);
+   // Pose sharing needs the same rig and meshes: never between different fighters.
+   if(source&&source.controlPlan===q.controlPlan&&source.fighter===q.fighter)reuseAuthoredPose(q,source);
    else {evaluateContinuous(q);distinctMixers++;}
    applyPose(q,true);
    mixerMs+=performance.now()-t;
@@ -609,8 +610,13 @@ async function select(){
   for(let i=pool.length;i<count;i++){
    // Reuse loaded actor instances across 1/2/4/6 actor views. Only bones,
    // morph weights and per-instance state are private; geometry/GLB atlases share.
-   const gltf={scene:cloneSkeleton(template.scene),animations:template.animations,clipMeta};
-   const a=makeAsset(gltf,"new",...assetData,compiled);a.root.removeFromParent();a.helper?.removeFromParent();pool.push(a);
+   const coat=i===0&&playerFighter==="coat"?await fetchCoat(template):null;
+   if(ticket!==loadSeq)return;
+   const gltf=coat?{scene:cloneSkeleton(coat.template.scene),animations:coat.template.animations,clipMeta}
+                  :{scene:cloneSkeleton(template.scene),animations:template.animations,clipMeta};
+   const a=makeAsset(gltf,coat?"coat":"new",...assetData,coat?{staticBase:new Map(),staticHull:null,hairCompatible:new Map(),animatedClips:null}:compiled);
+   if(coat)a.fighter="coat";
+   a.root.removeFromParent();a.helper?.removeFromParent();pool.push(a);
   }
   pools.set(tier,pool);
   const actors=pool.slice(0,count);
@@ -701,6 +707,38 @@ async function verifiedFile(name,progress){
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buffer)),b=>b.toString(16).padStart(2,"0")).join("");
  if(digest!==expected)throw Error(name+" does not match the bundled Stage 9D build");
  return {buffer,path,digest};
+}
+// Optional player fighter: ?fighter=coat swaps the player (actor 0) for the
+// integrity-checked Coat Fighter build. Same 66-bone rig and S9D clip names,
+// so the controllers, contact ledger and effects drive it unchanged.
+const playerFighter=query.get("fighter")==="coat"?"coat":"naruto";
+let coatTemplate=null;
+function fetchCoat(naruto){
+ if(!coatTemplate)coatTemplate=(async()=>{
+  const {buffer,path,digest}=await verifiedFile("CoatFighter.glb");
+  const template=await loader.parseAsync(buffer,"./assets/");
+  // The duel finds striking vertices by mesh name (hands: "exposed anatomy",
+  // feet: "sandals"). Name the coat fighter's skin and shoe meshes the same way.
+  template.scene.traverse(o=>{
+   if(!o.isSkinnedMesh)return;const m=o.material?.name??"";
+   if(/CF body skin \| hands/.test(m))o.name="CF exposed anatomy | hands";
+   else if(/CF shoes/.test(m))o.name="CF sandals | shoes";
+  });
+  // Rasengan socket: Naruto's is a top-level "palm midpoint" node keyed in every
+  // clip. Same motion here, so add the node and copy its tracks clip by clip.
+  if(!template.scene.getObjectByName("RasenganEnergySocket")){
+   const sock=new T.Object3D();sock.name="RasenganEnergySocket";template.scene.add(sock);
+   const byName=new Map(naruto.animations.map(c=>[c.name,c]));
+   for(const clip of template.animations){
+    const src=byName.get(clip.name);if(!src)continue;
+    for(const t of src.tracks)if(t.name.startsWith("RasenganEnergySocket."))clip.tracks.push(t.clone());
+   }
+  }
+  const clips=template.animations.filter(c=>c.name.startsWith("S9D ")).map(c=>c.name).sort();
+  if(JSON.stringify(clips)!==JSON.stringify((await manifest).clips))throw Error("CoatFighter.glb: clip set differs from Stage 9D");
+  return {template,path,digest};
+ })().catch(e=>{coatTemplate=null;throw e;});
+ return coatTemplate;
 }
 async function fetchTier(tier){
  if(!["Ultra","High","Distant"].includes(tier))throw Error("Unknown tier: "+tier);
@@ -914,7 +952,7 @@ function resetControllerRig(a){
 function ensureController(a){
  if(a.motionController&&a.controlGeneration===controlGeneration&&a.controlBudget===state.motionBudget)return a.motionController;
  clearPlayback(a);a.timeline=null;a.headAsset.position.set(0,0,0);a.headAsset.rotation.y=0;
- const same=state.motionBudget!=="reference"?(scenes[activeKey()]??[]).find(x=>x!==a&&x.motionController&&x.controlGeneration===controlGeneration&&x.controlBudget===state.motionBudget&&!x.diverged):null;
+ const same=state.motionBudget!=="reference"?(scenes[activeKey()]??[]).find(x=>x!==a&&x.fighter===a.fighter&&x.motionController&&x.controlGeneration===controlGeneration&&x.controlBudget===state.motionBudget&&!x.diverged):null;
  a.motionController=same?.motionController??new MotionController(name=>findClip(a,name),a.clipMeta);
  a.diverged=false;
  // Make a rig helper once from the true neutral bind. A reused instance's

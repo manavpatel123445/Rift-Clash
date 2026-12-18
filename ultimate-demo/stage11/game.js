@@ -12,7 +12,16 @@ const fallback={quality:'High',difficulty:'normal',time:90,resolutionScale:1,sha
 function read(k,d){try{return JSON.parse(localStorage.getItem('rift-stage11-'+k))??d}catch{return d}}
 function save(k,v){try{localStorage.setItem('rift-stage11-'+k,JSON.stringify(v))}catch{}}
 const settings={...fallback,...read('settings',{})},bindings={...read('keys',{})};
-const selected=read('loadout',{ultimate:'kurama',arena:'shrine'});
+const fighters={naruto:{name:'Naruto Uzumaki',short:'Naruto',type:'Shinobi',detail:'Close-range combos, clone tactics and chakra techniques.'},
+ coat:{name:'Coat Fighter',short:'Coat Fighter',type:'Original · trench coat',detail:'Same moves as Naruto in a long trench coat that swings with every kick.'}};
+const selected=read('loadout',{ultimate:'kurama',arena:'shrine',fighter:'naruto'});
+if(!fighters[selected.fighter])selected.fighter='naruto';
+const fighterName=()=>fighters[selected.fighter].short;
+function showFighter(){
+ const img=document.querySelector('.combatant:not(.rival) .portrait'),label=document.querySelector('.combatant:not(.rival) .fighterLabel b');
+ if(img){img.src='./art/'+selected.fighter+'.svg';img.className='portrait '+selected.fighter;}
+ if(label)label.textContent=fighterName().toUpperCase();
+}
 let view='menu',matchMode='quick',drill='open',returnView='menu',yaw=0,wins=[0,0],round=0,until=0,lastFrame=0,budget=90,loadToken=0,settingKey='',result=null,audioContext=null,feedbackUntil=0,lastFeedbackKey='',lastCountdown='',lastDraw='',readySeen=false;
 let frameGeneration=0;
 function currentFrame(){
@@ -42,14 +51,14 @@ function draw(next,autofocus=true){
  document.body.classList.toggle('result',view==='result');
  $('hud').hidden=!['countdown','fight','pause','pause-settings','pause-controls','result'].includes(view);
  if(view==='menu')screen.innerHTML=`<p class="kicker">Arena fighters · shrine circuit</p><h1 class="title">Rift <em>Clash</em></h1><p class="subcopy">Choose your ultimate. Step into the shrine. Break the rival’s guard.</p><nav class="menu" aria-label="Main menu">${menuItems.map(([n,a,d],i)=>button(`<span>0${i+1}</span>${n}<small>${d}</small>`,a,'choice')).join('')}</nav>`;
- if(view==='character')screen.innerHTML=back('menu')+title('01 / Fighter','Character Select')+`<div class="character"><div class="fighterlock"><img class="portrait naruto" src="./art/naruto.svg" alt=""><h3>Naruto Uzumaki</h3><span class="badge">PLAYABLE</span></div><p>Close-range combos, clone tactics and chakra techniques.</p><p><kbd>${bindLabel('KeyJ')}</kbd> 4-hit combo <kbd>${bindLabel('KeyE')}</kbd> Rasengan <kbd>${bindLabel('KeyR')}</kbd> Ultimate</p><p class="subcopy">The Shrine Rival is a prototype CPU opponent, not a second selectable character.</p><label class="settingRow">Rotate fighter <input id="rotation" type="range" min="-180" max="180" value="${yaw}"></label></div><div class="bottom">${button('Confirm Naruto','ultimate','primary')}</div>`;
+ if(view==='character')screen.innerHTML=back('menu')+title('01 / Fighter','Character Select')+cards(fighters,selected.fighter,'fighter')+`<div class="character"><p><kbd>${bindLabel('KeyJ')}</kbd> 4-hit combo <kbd>${bindLabel('KeyE')}</kbd> Rasengan <kbd>${bindLabel('KeyR')}</kbd> Ultimate</p><p class="subcopy">The Shrine Rival is a prototype CPU opponent, not a second selectable character.</p><label class="settingRow">Rotate fighter <input id="rotation" type="range" min="-180" max="180" value="${yaw}"></label></div><div class="bottom">${button('Confirm '+esc(fighterName()),'ultimate','primary')}</div>`;
  if(view==='ultimate')screen.innerHTML=back('character')+title('02 / Loadout','Equip an ultimate','Choose one technique for this fight. Use the Ultimate key in combat.')+cards(ultimates,selected.ultimate,'ultimate')+`<div class="bottom">${button('Equip and continue','arena','primary')}</div>`;
  if(view==='arena')screen.innerHTML=back('ultimate')+title('03 / Battleground','Choose the arena')+cards(arenas,selected.arena,'arena')+(matchMode==='training'?`<label class="settingRow">Practice drill <select id="drill">${[['open','Open practice'],['guard','Block practice'],['parry','Parry practice'],['evade','Evasive footwork'],['reactive','Reactive rival']].map(([k,v])=>opt(k,v,drill)).join('')}</select></label>`: '')+`<div class="bottom">${button('Enter arena','start','primary')}</div>`;
  if(view==='loading')screen.innerHTML=`<div class="panel">${title('Entering arena',esc(arenas[selected.arena].name))}<p id="assetStatus">Connecting to the arena…</p><div class="loadingBar" id="loadingProgress" hidden><i id="loadingFill"></i></div><p class="subcopy">Tip: ${bindLabel('KeyF')} guards. ${bindLabel('KeyU')} dodges.</p><p id="errorText" role="alert" hidden></p><div class="bottom" id="recoveryOptions" hidden>${button('Retry','retry','primary')}${button('Try lighter graphics','lighter')}</div>${button('Back to menu','menu')}</div>`;
- if(view==='countdown')screen.innerHTML=`<div class="panel">${title(matchMode==='training'?'Training':'Round '+round,'<span id="countdown">3</span>')}<p>Naruto vs. Shrine Rival</p></div>`;
+ if(view==='countdown')screen.innerHTML=`<div class="panel">${title(matchMode==='training'?'Training':'Round '+round,'<span id="countdown">3</span>')}<p>${esc(fighterName())} vs. Shrine Rival</p></div>`;
  if(view==='fight')screen.innerHTML='';
  if(view==='pause')screen.innerHTML=`<div class="panel">${title('Match suspended','Paused')}<div class="menu">${button('Resume','resume','primary')}${button('Restart match','rematch')}${button('Settings','pause-settings')}${button('Controls','pause-controls')}${button('Main menu','menu')}</div></div>`;
- if(view==='result')screen.innerHTML=`<div class="panel">${title(result.reason,result.winner===0?'Naruto wins':result.winner===1?'Rival wins':'Draw')}<p>${esc(result.health.join(' – '))} HP remaining · ${wins[0]} – ${wins[1]} round wins</p><div class="menu">${button('Rematch','rematch','primary')}${button('Main menu','menu')}</div></div>`;
+ if(view==='result')screen.innerHTML=`<div class="panel">${title(result.reason,result.winner===0?fighterName()+' wins':result.winner===1?'Rival wins':'Draw')}<p>${esc(result.health.join(' – '))} HP remaining · ${wins[0]} – ${wins[1]} round wins</p><div class="menu">${button('Rematch','rematch','primary')}${button('Main menu','menu')}</div></div>`;
  if(view==='settings'||view==='pause-settings')screen.innerHTML=back(view==='settings'?'menu':'pause')+title('Options','Settings')+settingsHTML();
  if(view==='controls'||view==='pause-controls')screen.innerHTML=back(view==='controls'?'menu':'pause')+title('Input','Controls','Select a key to rebind it. Escape cancels a change.')+controlsHTML();
  if(view==='credits')screen.innerHTML=back('menu')+title('Rift Clash','Credits')+`<div class="panel"><p>Unofficial, non-commercial fan-game preview. Not affiliated with the owners of Naruto.</p><p>Rift Clash art, UI, shaders and effects. Three.js r160 (MIT). Animation attribution and donor licenses are listed in the <a href="../README.md">asset credits</a>.</p><a href="../?lab=1">Open developer lab</a></div>`;
@@ -73,7 +82,7 @@ function applyPrefs(){
 }
 function loadFrame(){
  readySeen=false;document.body.classList.remove('scene-ready');
- frame.src='../index.html?stage11=1&tier='+encodeURIComponent(settings.quality)+'&stage11Boot='+String(++frameGeneration);
+ frame.src='../index.html?stage11=1'+(selected.fighter==='coat'?'&fighter=coat':'')+'&tier='+encodeURIComponent(settings.quality)+'&stage11Boot='+String(++frameGeneration);
 }
 function goMenu(){
  loadToken++;battle()?.clear?.();Promise.resolve(battle()?.pause?.()).catch(()=>{});
@@ -123,6 +132,7 @@ async function action(a,k){
  if(a==='menu')return goMenu();
  if(a==='quick'||a==='training'){matchMode=a;return draw('character');}
  if(['character','ultimate','arena','pause','settings','controls','credits','pause-settings','pause-controls'].includes(a)){settingKey='';return draw(a);}
+ if(a==='pick-fighter'){if(selected.fighter!==k&&fighters[k]){selected.fighter=k;save('loadout',selected);showFighter();loadFrame();}return draw(view,false);}
  if(a==='pick-ultimate'||a==='pick-arena'){selected[a.slice(5)]=k;save('loadout',selected);return draw(view,false);}
  if(a==='start')return start(true);
  if(a==='rematch'||a==='retry'||a==='lighter'){if(a==='lighter'){settings.quality='Distant';applyPrefs();loadFrame();}if(a==='retry'&&!battle()?.ready)loadFrame();return start(false);}
@@ -223,5 +233,5 @@ function loop(now){
  if(view==='fight'){if(lastFrame&&matchMode!=='training')budget=Math.max(0,budget-Math.min((now-lastFrame)/1000,.25));lastFrame=now;}
  if(!$('hud').hidden&&now-lastUpdate>65){hud(battle()?.snapshot?.(),now);lastUpdate=now;}
 }
-applyPrefs();draw('menu',false);loadFrame();requestAnimationFrame(loop);
+applyPrefs();showFighter();draw('menu',false);loadFrame();requestAnimationFrame(loop);
 window.riftGame=Object.freeze({getState:()=>({view,matchMode,settings:{...settings},selected:{...selected},round,wins:wins.slice(),seconds:budget,result:result&&{...result}})});
